@@ -1,0 +1,20 @@
+{
+  "name": "منصة شيري للمذاكرة | Shery's Study Hub",
+  "short_name": "عالم شيري 🌸",
+  "description": "منصة مذاكرة ودعم تمهيدي ماجستير الكيمياء العضوية لـ شيرين روح قلب طارق",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fff1f2",
+  "theme_color": "#f43f5e",
+  "orientation": "portrait-primary",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
