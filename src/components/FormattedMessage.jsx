@@ -1,6 +1,7 @@
 import React from 'react';
+import ChemicalDiagram from './ChemicalDiagram.jsx';
 
-// Formats Markdown, lists, bullet points, chemical subscripts/superscripts, and formulas
+// Formats Markdown, lists, bullet points, chemical diagrams, and formulas
 export default function FormattedMessage({ text }) {
   if (!text) return null;
 
@@ -15,6 +16,12 @@ export default function FormattedMessage({ text }) {
         // Empty line
         if (!trimmed) {
           return <div key={index} className="h-1.5" />;
+        }
+
+        // Chemical Diagram tag e.g. [chem:wedge-dash] or [chem:fischer-lactic]
+        const chemMatch = trimmed.match(/^\[chem:([a-z0-9\-]+)\]$/i);
+        if (chemMatch) {
+          return <ChemicalDiagram key={index} type={chemMatch[1].toLowerCase()} />;
         }
 
         // Section header (### or ##)

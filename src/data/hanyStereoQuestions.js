@@ -2220,7 +2220,28 @@ const OPTION_KEYS = ['A', 'B', 'C', 'D'];
 export const HANY_STEREOCHEMISTRY_QUESTIONS = HANY_STEREOCHEMISTRY_QUESTIONS_RAW.questions.map((q) => {
   const optionsArray = [q.options.A, q.options.B, q.options.C, q.options.D];
   const correctIndex = OPTION_KEYS.indexOf(q.correct_answer.toUpperCase());
-  const explanation = `${q.scientific_explanation.arabic}\n\n${q.scientific_explanation.english} (Source: ${q.source.file_name}, p. ${q.source.page})`;
+  
+  let diagramTag = '';
+  const qText = q.question.toLowerCase();
+  if (q.topic === '3D Representations') {
+    if (qText.includes('wedge') || qText.includes('dash') || qText.includes('three-dimensional')) {
+      diagramTag = '\n\n[chem:wedge-dash]';
+    } else if (qText.includes('newman')) {
+      diagramTag = '\n\n[chem:newman]';
+    } else if (qText.includes('fischer')) {
+      diagramTag = '\n\n[chem:fischer-lactic]';
+    }
+  } else if (q.topic === 'E/Z Notation' || q.topic === 'Geometrical Isomerism') {
+    diagramTag = '\n\n[chem:ez-alkene]';
+  } else if (q.topic === 'Lactic Acid') {
+    diagramTag = '\n\n[chem:fischer-lactic]';
+  } else if (q.topic === 'Tartaric Acid' || (q.topic === 'Symmetry' && qText.includes('meso'))) {
+    diagramTag = '\n\n[chem:tartaric-meso]';
+  } else if (q.topic === 'CIP Priority Rules') {
+    diagramTag = '\n\n[chem:cip-rules]';
+  }
+
+  const explanation = `${q.scientific_explanation.arabic}\n\n${q.scientific_explanation.english} (Source: ${q.source.file_name}, p. ${q.source.page})${diagramTag}`;
 
   return {
     id: `hany-stereo-q-${q.question_number}`,
