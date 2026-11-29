@@ -16,6 +16,7 @@ import GrowthTreeWidget from './components/GrowthTreeWidget.jsx';
 import MasterScheduleModal from './components/MasterScheduleModal.jsx';
 import ContactTarekModal from './components/ContactTarekModal.jsx';
 import LoveGateModal from './components/LoveGateModal.jsx';
+import HeroBanner from './components/HeroBanner.jsx';
 import { INITIAL_COURSES } from './data/coursesData.js';
 import { INITIAL_REWARDS } from './data/rewardsData.js';
 import { LOVE_MESSAGES } from './data/loveMessagesData.js';
@@ -440,69 +441,14 @@ export default function App() {
             /* HOME SCREEN: HERO & COURSES GRID */
             <div className="space-y-8 animate-fadeIn">
 
-              {/* Romantic & Supportive Hero Banner */}
-              <div className="glass-card rounded-3xl p-4 sm:p-8 lg:p-10 border border-pink-200/90 relative overflow-hidden shadow-sm flex flex-col md:flex-row items-center justify-between gap-6">
-                <div className="absolute top-0 right-0 w-80 h-80 bg-gradient-to-bl from-pink-300/40 via-rose-200/20 to-transparent rounded-bl-full pointer-events-none" />
-                <div className="absolute -bottom-10 -left-10 w-48 h-48 bg-rose-200/30 rounded-full blur-2xl pointer-events-none" />
-
-                <div className="relative z-10 max-w-2xl flex-1">
-                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-pink-100 text-pink-700 font-bold text-xs mb-3 border border-pink-200">
-                    <Sparkles className="w-3.5 h-3.5 shrink-0 text-pink-500" />
-                    <span>كلية العلوم • تمهيدي ماجستير الكيمياء العضوية 🧪</span>
-                  </div>
-
-                  <h1 className="text-[clamp(1.65rem,4vw,2.75rem)] font-black text-slate-900 tracking-tight leading-snug mb-3">
-                    مرحباً يا <span className="bg-gradient-to-r from-pink-600 via-rose-500 to-pink-500 bg-clip-text text-transparent">شيري روح قلب طارق</span> 🌸
-                  </h1>
-
-                  <p className="text-sm sm:text-base text-slate-700 font-medium leading-relaxed mb-6">
-                    المنصة دي برمجتهالك سطر بسطر بكل حب يا روح قلبي.. عملتهالك عشان أسهل عليكي ملفات ومحاضرات كل دكتور، تذاكري وتراجعي وتفرفشي براحتك.. وافتكري دايماً إني في ضهرك وسندك في كل ثانية، وفخور بيكي وواثق إنك هتكوني أشطر وأحلى دكتورة كيمياء في الدنيا! 💕💍
-                  </p>
-
-                  {/* Dynamic & Refreshable Romantic Quote from Tarek */}
-                  <div className="p-3.5 sm:p-4 rounded-2xl bg-white/95 border border-pink-200/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs sm:text-sm text-pink-900 font-medium shadow-2xs">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-xl bg-pink-100 text-pink-600 flex items-center justify-center shrink-0">
-                        <Heart className="w-4 h-4 fill-pink-500 text-pink-500 animate-pulse" />
-                      </div>
-                      <div>
-                        <span className="font-bold text-pink-700">رسالة حب من طارق ليكي: </span>
-                        <span>"{LOVE_MESSAGES[loveMessageIndex]}"</span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setLoveMessageIndex((prev) => (prev + 1) % LOVE_MESSAGES.length)}
-                      className="self-end sm:self-center shrink-0 py-1 px-2.5 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-bold border border-pink-200 flex items-center gap-1 transition-all cursor-pointer"
-                      title="تغيير رسالة الحب من طارق"
-                    >
-                      <RefreshCw className="w-3 h-3" />
-                      <span>رسالة تانية</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Tarek & Shery Portrait Card in Hero Banner */}
-                <div className="relative z-10 shrink-0 flex flex-col items-center">
-                  <div
-                    className="relative group cursor-pointer"
-                    onClick={() => setIsContactOpen(true)}
-                    title="شيري وطارق ❤️ (اضغطي للتواصل مع طارق)"
-                  >
-                    <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-3xl overflow-hidden border-4 border-white shadow-xl shadow-pink-200 bg-pink-100 transform group-hover:scale-105 transition-all">
-                      <img
-                        src="/tarek_shery_avatar.jpg"
-                        alt="المهندس طارق ودكتورة شيري"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-white/95 backdrop-blur-md px-3.5 py-1 rounded-full border border-pink-200 shadow-md flex items-center gap-1.5 whitespace-nowrap">
-                      <Heart className="w-3.5 h-3.5 fill-pink-500 text-pink-500 animate-pulse" />
-                      <span className="text-xs font-black text-slate-800">شيري & طارق 💍</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              {/* Romantic & Supportive Hero Banner matching user design */}
+              <HeroBanner
+                loveMessage={LOVE_MESSAGES[loveMessageIndex]}
+                onRefreshLoveMessage={() => setLoveMessageIndex((prev) => (prev + 1) % LOVE_MESSAGES.length)}
+                onOpenContact={() => setIsContactOpen(true)}
+                onOpenWelcomeLetter={() => setIsWelcomeLetterOpen(true)}
+                isDarkMode={isDarkMode}
+              />
 
               {/* Shery's Study Growth Tree Widget */}
               <GrowthTreeWidget points={points} notesCount={notes.length} timeUntilReset={timeUntilReset} />
