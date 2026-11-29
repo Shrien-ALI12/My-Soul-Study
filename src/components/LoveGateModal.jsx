@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import confetti from 'canvas-confetti';
 import { Heart, Sparkles, Lock, ArrowLeft, ShieldCheck, KeyRound } from 'lucide-react';
-import { setVisitorIdentity } from '../services/activityTracker.js';
+import { setVisitorIdentity, getDeviceInfo, fetchIpLocation } from '../services/activityTracker.js';
+import { notifySheryLogin } from '../services/telegramService.js';
 
 export default function LoveGateModal({ isOpen, onUnlock }) {
   const [nicknameInput, setNicknameInput] = useState('');
@@ -31,6 +32,20 @@ export default function LoveGateModal({ isOpen, onUnlock }) {
         label: 'دكتورة شيرين (توتي)',
         color: 'green'
       });
+
+      // Send instant push notification to Tarek's Telegram
+      try {
+        const dev = getDeviceInfo();
+        fetchIpLocation().then(ipData => {
+          notifySheryLogin({
+            role: 'shery',
+            nickname: 'توتي',
+            deviceInfo: dev,
+            location: ipData.location,
+            ip: ipData.ip
+          });
+        });
+      } catch (e) {}
 
       confetti({
         particleCount: 80,

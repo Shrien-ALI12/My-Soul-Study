@@ -1,5 +1,6 @@
 // Silent Activity & Session Tracking Service for Eng. Tarek
 // Tracks sessions, IP location, device model (phone vs laptop), and chatbot questions
+import { notifyChatbotQuestion } from './telegramService.js';
 
 const SESSIONS_KEY = 'shery_study_sessions_log';
 const CHATBOT_LOG_KEY = 'shery_study_chat_log';
@@ -51,7 +52,7 @@ function formatArabicDate(date) {
     'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
   ];
   const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-  
+
   const d = new Date(date);
   const dayName = days[d.getDay()];
   const dayNum = d.getDate();
@@ -206,7 +207,7 @@ export async function fetchIpLocation() {
             location: 'مصر (تم رصد الـ IP)'
           };
         }
-      } catch (e3) {}
+      } catch (e3) { }
     }
   }
 
@@ -417,6 +418,18 @@ export function logChatbotQuestion({ question, doctorName, lectureTitle, respons
 
     // Sync to cloud
     postToCloud({ action: 'chat', chatEntry: newEntry });
+
+    // Send instant push notification to Tarek's Telegram (if Shery asked)
+    if (newEntry.visitorRole === 'shery') {
+      try {
+        notifyChatbotQuestion({
+          question: newEntry.question,
+          doctorName: newEntry.doctorName,
+          lectureTitle: newEntry.lectureTitle,
+          responseSnippet: newEntry.responseSnippet
+        });
+      } catch (e) {}
+    }
   } catch (e) {
     console.error('Chatbot log error:', e);
   }

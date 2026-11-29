@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Lock, Upload, Plus, FileText, HelpCircle, Sparkles, Check, Download, AlertCircle, Trash2, Key, Bot, ExternalLink, Mic, Play, Pause, Heart, Clock, RotateCcw, Eye, MessageSquare, History, Search, RefreshCw, Mail, Send, Cloud, Globe } from 'lucide-react';
 import { getSessionsLog, getChatbotLog, clearActivityLogs, syncWithCloudSessions, getCloudKvConfig, saveCloudKvConfig } from '../services/activityTracker.js';
 import { getEmailConfig, saveEmailConfig, getSentEmailLogs, sendCustomSystemMessage, sendAutomaticExamReport, buildSystemEmailHtml } from '../services/emailService.js';
+import { getTelegramConfig, saveTelegramConfig, sendTelegramTestMessage } from '../services/telegramService.js';
 
 const ADMIN_PIN = "1617"; // Secret code for Eng. Tarek ONLY
 
@@ -254,6 +255,34 @@ export default function AdminDashboard({
     saveCloudKvConfig(newConfig);
     setCloudKvConfig(newConfig);
     refreshActivityData();
+  };
+
+  // Telegram Bot Dispatcher State
+  const [tgConfig, setTgConfig] = useState(() => getTelegramConfig());
+  const [tgTesting, setTgTesting] = useState(false);
+  const [tgTestResult, setTgTestResult] = useState(null);
+
+  const handleUpdateTgConfig = (updates) => {
+    const updated = { ...tgConfig, ...updates };
+    setTgConfig(updated);
+    saveTelegramConfig(updated);
+  };
+
+  const handleTestTelegram = async () => {
+    setTgTesting(true);
+    setTgTestResult(null);
+    try {
+      const res = await sendTelegramTestMessage();
+      if (res && res.success) {
+        setTgTestResult({ success: true, message: 'وصلت الرسالة لتليجرام بنجاح! تفقد هاتفك أو اللابتوب 📱' });
+      } else {
+        setTgTestResult({ success: false, message: res?.error || 'فشل الإرسال. تأكد من صحة الـ Bot Token والـ Chat ID.' });
+      }
+    } catch (e) {
+      setTgTestResult({ success: false, message: e.message || 'حدث خطأ في الاتصال بتليجرام.' });
+    } finally {
+      setTgTesting(false);
+    }
   };
 
   useEffect(() => {
@@ -1387,8 +1416,8 @@ export default function AdminDashboard({
                   </div>
                 )}
 
-                {/* Sub-Tabs: Sessions vs Chatbot Questions */}
-                <div className="flex items-center gap-2 border-b border-pink-100 pb-2">
+                {/* Sub-Tabs: Sessions vs Chatbot Questions vs Telegram */}
+                <div className="flex flex-wrap items-center gap-2 border-b border-pink-100 pb-2">
                   <button
                     type="button"
                     onClick={() => setActivitySubTab('sessions')}
@@ -1413,6 +1442,22 @@ export default function AdminDashboard({
                   >
                     <MessageSquare className="w-4 h-4" />
                     <span>أسئلتها للشات بوت ({chatLogList.length})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActivitySubTab('telegram')}
+                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                      activitySubTab === 'telegram'
+                        ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs'
+                        : 'bg-white text-sky-700 hover:bg-sky-50 border border-sky-200'
+                    }`}
+                  >
+                    <Send className="w-4 h-4" />
+                    <span>إشعارات تليجرام الفورية 📲 (مجاني 100%)</span>
+                    {tgConfig.botToken && tgConfig.chatId && (
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                    )}
                   </button>
                 </div>
 
@@ -1593,6 +1638,158 @@ export default function AdminDashboard({
                         ))}
                       </div>
                     )}
+                  </div>
+                )}
+
+                {/* SUB-TAB 3: TELEGRAM PUSH NOTIFICATIONS */}
+                {activitySubTab === 'telegram' && (
+                  <div className="space-y-5 bg-white p-5 rounded-2xl border border-sky-200 shadow-sm">
+                    {/* Header Banner */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-sky-50 via-blue-50 to-indigo-50 p-4 rounded-xl border border-sky-200">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-sky-500 text-white flex items-center justify-center text-lg shadow-xs shrink-0">
+                          📲
+                        </div>
+                        <div>
+                          <h5 className="text-sm font-black text-slate-800">
+                            إشعارات تليجرام الفورية لطارق (Push Notifications — مجاني 100% للأبد)
+                          </h5>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            أول ما شيرين تفتح الموقع، تمتحن، أو تسأل الشات بوت، يجيلك إشعار فوري صوتي على موبايلك ولابتوبك لحظياً!
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className={`px-3 py-1 rounded-full text-xs font-bold border ${
+                          tgConfig.botToken && tgConfig.chatId 
+                            ? 'bg-emerald-100 text-emerald-800 border-emerald-300' 
+                            : 'bg-amber-100 text-amber-800 border-amber-300'
+                        }`}>
+                          {tgConfig.botToken && tgConfig.chatId ? '🟢 البوت مفعل وجاهز' : '🟡 بانتظار إدخال التوكن'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Step-by-step Setup Guide */}
+                    <div className="p-4 bg-sky-50/60 rounded-xl border border-sky-200 space-y-2 text-xs text-slate-700">
+                      <p className="font-bold text-sky-900 flex items-center gap-1.5">
+                        <Sparkles className="w-4 h-4 text-sky-600" />
+                        <span>كيفية تفعيل البوت في 30 ثانية مجاناً 100%:</span>
+                      </p>
+                      <ol className="list-decimal list-inside space-y-1.5 pr-2">
+                        <li>
+                          افتح تليجرام وابحث عن <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" className="text-sky-600 font-bold underline">@BotFather</a>، ثم اكتب له: <code>/newbot</code>.
+                        </li>
+                        <li>
+                          اختر اسماً للبوت (مثلاً: <code>SheryStudyTrackerBot</code>)، وسيعطيك مباشرة رمز الـ <strong>API Token</strong> (انسخه وضعه بالأسفل).
+                        </li>
+                        <li>
+                          افتح البوت الجديد الذي أنشأته واضغط على <strong>Start</strong> (عشان يقدر يبعتلك رسائل).
+                        </li>
+                        <li>
+                          ابحث في تليجرام عن <a href="https://t.me/userinfobot" target="_blank" rel="noopener noreferrer" className="text-sky-600 font-bold underline">@userinfobot</a> واضغط <code>/start</code>، وسيعطيك رقم الـ <strong>Id</strong> الخاص بك (ضعه في خانة Chat ID).
+                        </li>
+                      </ol>
+                    </div>
+
+                    {/* Inputs */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          رمز البوت (Telegram Bot Token):
+                        </label>
+                        <input
+                          type="password"
+                          placeholder="مثال: 7123456789:AAHk..."
+                          value={tgConfig.botToken}
+                          onChange={(e) => handleUpdateTgConfig({ botToken: e.target.value.trim() })}
+                          className="w-full p-2.5 rounded-xl border border-slate-200 focus:border-sky-500 focus:outline-none text-xs font-mono"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          معرّف الشات الخاص بحضرتك (Your Chat ID):
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="مثال: 987654321"
+                          value={tgConfig.chatId}
+                          onChange={(e) => handleUpdateTgConfig({ chatId: e.target.value.trim() })}
+                          className="w-full p-2.5 rounded-xl border border-slate-200 focus:border-sky-500 focus:outline-none text-xs font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Notification Event Toggles */}
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                      <span className="text-xs font-bold text-slate-700 block">الإشعارات التي ترغب في استلامها على تليجرام:</span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={tgConfig.notifyLogin}
+                            onChange={(e) => handleUpdateTgConfig({ notifyLogin: e.target.checked })}
+                            className="rounded text-sky-600 focus:ring-sky-500"
+                          />
+                          <span>🚪 إشعار لحظي عند فتح شيرين للموقع وكتابة «توتي» (مع الجهاز والـ IP)</span>
+                        </label>
+
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={tgConfig.notifyExams}
+                            onChange={(e) => handleUpdateTgConfig({ notifyExams: e.target.checked })}
+                            className="rounded text-sky-600 focus:ring-sky-500"
+                          />
+                          <span>📝 إشعار فوري عند إنهاء أي امتحان (MCQ أو مقالي) بالدرجة والنسبة</span>
+                        </label>
+
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={tgConfig.notifyChat}
+                            onChange={(e) => handleUpdateTgConfig({ notifyChat: e.target.checked })}
+                            className="rounded text-sky-600 focus:ring-sky-500"
+                          />
+                          <span>💬 إشعار فوري عند طرح أي سؤال على الشات بوت بنص السؤال والإجابة</span>
+                        </label>
+
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={tgConfig.notifySessionEnd}
+                            onChange={(e) => handleUpdateTgConfig({ notifySessionEnd: e.target.checked })}
+                            className="rounded text-sky-600 focus:ring-sky-500"
+                          />
+                          <span>⏱️ إشعار عند إغلاق الموقع بإجمالي مدة المذاكرة بالدقائق</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Test Button & Status */}
+                    <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={handleTestTelegram}
+                        disabled={tgTesting || !tgConfig.botToken || !tgConfig.chatId}
+                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-bold text-xs flex items-center gap-2 shadow-xs hover:opacity-95 transition-all cursor-pointer disabled:opacity-40"
+                      >
+                        <Send className={`w-3.5 h-3.5 ${tgTesting ? 'animate-spin' : ''}`} />
+                        <span>{tgTesting ? 'جاري الإرسال لتليجرام...' : 'إرسال رسالة تجريبية لتليجرام 🚀'}</span>
+                      </button>
+
+                      {tgTestResult && (
+                        <div className={`p-2 px-3 rounded-xl text-xs font-bold border flex items-center gap-1.5 ${
+                          tgTestResult.success 
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
+                            : 'bg-rose-50 text-rose-800 border-rose-200'
+                        }`}>
+                          {tgTestResult.success ? <Check className="w-4 h-4 text-emerald-600" /> : <AlertCircle className="w-4 h-4 text-rose-600" />}
+                          <span>{tgTestResult.message}</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
 

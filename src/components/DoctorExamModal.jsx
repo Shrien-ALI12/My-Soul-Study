@@ -9,6 +9,7 @@ import {
 import { getFileStudy } from '../services/catalogService.js';
 import { HANY_STEREO_ESSAY_QUESTIONS } from '../data/hanyStereoEssayQuestions.js';
 import { sendAutomaticExamReport } from '../services/emailService.js';
+import { notifyExamCompleted } from '../services/telegramService.js';
 import FormattedMessage from './FormattedMessage.jsx';
 import DoctorEssayExamModal from './DoctorEssayExamModal.jsx';
 
@@ -191,6 +192,16 @@ export default function DoctorExamModal({
         score: correctCount,
         maxMarks: activeQuestions.length,
         percentage: percent
+      });
+
+      // Automatically dispatch instant push notification to Tarek's Telegram
+      notifyExamCompleted({
+        doctorName: doctor?.nameAr || 'الكيمياء العضوية',
+        examTitle: selectedLectureScope === 'all' ? 'امتحان شامل' : (lectures.find(l => l.id === selectedLectureScope)?.title || 'امتحان المحاضرة'),
+        score: correctCount,
+        total: activeQuestions.length,
+        percentage: percent,
+        examType: 'اختيار من متعدد (MCQ)'
       });
     } catch (e) {
       console.warn('Auto email dispatch note:', e);

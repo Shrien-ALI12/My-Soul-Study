@@ -8,6 +8,7 @@ import {
 import { HANY_STEREO_ESSAY_QUESTIONS } from '../data/hanyStereoEssayQuestions.js';
 import { gradeEssayAnswer } from '../services/essayGradingService.js';
 import { sendAutomaticExamReport } from '../services/emailService.js';
+import { notifyExamCompleted } from '../services/telegramService.js';
 import ChemicalDiagram from './ChemicalDiagram.jsx';
 
 export default function DoctorEssayExamModal({ 
@@ -756,6 +757,16 @@ export default function DoctorEssayExamModal({
                       score: totalMarksEarned.toFixed(1),
                       maxMarks: gradedQuestionsCount * 5,
                       percentage: overallPercentage
+                    });
+
+                    // Dispatch instant push notification to Tarek's Telegram
+                    notifyExamCompleted({
+                      doctorName: doctor?.nameAr || 'الكيمياء العضوية',
+                      examTitle: title || 'امتحان الأسئلة المقالية والميكانيزمات',
+                      score: totalMarksEarned.toFixed(1),
+                      total: gradedQuestionsCount * 5,
+                      percentage: overallPercentage,
+                      examType: 'أسئلة مقالية وميكانيزمات'
                     });
                   }
                 } catch (e) {
