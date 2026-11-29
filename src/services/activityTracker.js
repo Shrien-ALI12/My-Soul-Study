@@ -5,6 +5,45 @@ const SESSIONS_KEY = 'shery_study_sessions_log';
 const CHATBOT_LOG_KEY = 'shery_study_chat_log';
 const CURRENT_SESSION_ID_KEY = 'shery_current_session_id';
 const CURRENT_VISITOR_KEY = 'shery_current_visitor';
+const CLOUD_KV_CONFIG_KEY = 'shery_cloud_kv_config_v1';
+
+export function getCloudKvConfig() {
+  if (typeof window === 'undefined') return { kvUrl: '', kvToken: '' };
+  try {
+    const raw = localStorage.getItem(CLOUD_KV_CONFIG_KEY);
+    return raw ? JSON.parse(raw) : { kvUrl: '', kvToken: '' };
+  } catch {
+    return { kvUrl: '', kvToken: '' };
+  }
+}
+
+export function saveCloudKvConfig(config) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(CLOUD_KV_CONFIG_KEY, JSON.stringify(config || { kvUrl: '', kvToken: '' }));
+  } catch (e) {
+    console.error('saveCloudKvConfig error:', e);
+  }
+}
+
+/**
+ * Asynchronously posts activity events to Vercel Serverless /api/sessions
+ */
+async function postToCloud(payload) {
+  if (typeof window === 'undefined') return;
+  try {
+    const config = getCloudKvConfig();
+    const headers = { 'Content-Type': 'application/json' };
+    if (config.kvUrl) headers['x-kv-url'] = config.kvUrl;
+    if (config.kvToken) headers['x-kv-token'] = config.kvToken;
+
+    fetch('/api/sessions', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload)
+    }).catch(() => {});
+  } catch {}
+}
 
 function formatArabicDate(date) {
   const months = [
@@ -202,6 +241,13 @@ export function setVisitorIdentity({ role, nickname, label, color }) {
         sessions[idx].visitorColor = visitorObj.color;
         localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
       }
+
+      // Sync to cloud
+      postToCloud({
+        action: 'updateVisitor',
+        sessionId,
+        visitor: visitorObj
+      });
     }
   } catch (e) {
     console.error('setVisitorIdentity error:', e);
@@ -257,6 +303,9 @@ export function initSessionTracker() {
     sessions = [newSession, ...sessions.slice(0, 149)];
     localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
 
+    // Post new session to cloud
+    postToCloud({ action: 'create', session: newSession });
+
     // Asynchronously resolve IP and Location in background without blocking
     fetchIpLocation().then(ipData => {
       const latestSessions = getSessionsLog();
@@ -265,6 +314,9 @@ export function initSessionTracker() {
         latestSessions[sIdx].ip = ipData.ip;
         latestSessions[sIdx].location = ipData.location;
         localStorage.setItem(SESSIONS_KEY, JSON.stringify(latestSessions));
+
+        // Sync resolved IP to cloud
+        postToCloud({ action: 'update', session: latestSessions[sIdx] });
       }
     });
 
@@ -324,6 +376,9 @@ export function updateCurrentSessionCloseTime(isEnding = false) {
     };
 
     localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
+
+    // Sync to cloud
+    postToCloud({ action: 'update', session: sessions[index] });
   } catch (e) {
     console.error('Session update error:', e);
   }
@@ -359,8 +414,87 @@ export function logChatbotQuestion({ question, doctorName, lectureTitle, respons
     // Keep last 300 questions
     chatLog = [newEntry, ...chatLog.slice(0, 299)];
     localStorage.setItem(CHATBOT_LOG_KEY, JSON.stringify(chatLog));
+
+    // Sync to cloud
+    postToCloud({ action: 'chat', chatEntry: newEntry });
   } catch (e) {
     console.error('Chatbot log error:', e);
+  }
+}
+
+/**
+ * Synchronizes sessions and chat logs with Vercel KV / Global Cloud API.
+ * Merges cloud data with local data so neither is lost.
+ */
+export async function syncWithCloudSessions() {
+  if (typeof window === 'undefined') return { sessions: getSessionsLog(), chatLogs: getChatbotLog() };
+
+  try {
+    const config = getCloudKvConfig();
+    const headers = {};
+    if (config.kvUrl) headers['x-kv-url'] = config.kvUrl;
+    if (config.kvToken) headers['x-kv-token'] = config.kvToken;
+
+    const res = await fetch('/api/sessions', { headers });
+    if (!res.ok) {
+      return { 
+        sessions: getSessionsLog(), 
+        chatLogs: getChatbotLog(),
+        isKvConfigured: false,
+        error: 'API returned ' + res.status
+      };
+    }
+
+    const data = await res.json();
+    const cloudSessions = data.sessions || [];
+    const cloudChat = data.chatLogs || [];
+
+    // Merge sessions: map by id, newer timestamp wins
+    const localSessions = getSessionsLog();
+    const sessionsMap = new Map();
+    for (const s of localSessions) {
+      if (s?.id) sessionsMap.set(s.id, s);
+    }
+    for (const cs of cloudSessions) {
+      if (!cs?.id) continue;
+      if (!sessionsMap.has(cs.id) || (cs.lastActiveTimestamp || cs.openTimestamp || 0) >= (sessionsMap.get(cs.id)?.lastActiveTimestamp || 0)) {
+        sessionsMap.set(cs.id, cs);
+      }
+    }
+    const mergedSessions = Array.from(sessionsMap.values()).sort(
+      (a, b) => (b.openTimestamp || 0) - (a.openTimestamp || 0)
+    );
+    localStorage.setItem(SESSIONS_KEY, JSON.stringify(mergedSessions));
+
+    // Merge chat logs
+    const localChat = getChatbotLog();
+    const chatMap = new Map();
+    for (const c of localChat) {
+      if (c?.id) chatMap.set(c.id, c);
+    }
+    for (const cc of cloudChat) {
+      if (cc?.id) chatMap.set(cc.id, cc);
+    }
+    const mergedChat = Array.from(chatMap.values()).sort(
+      (a, b) => (b.timestamp || 0) - (a.timestamp || 0)
+    );
+    localStorage.setItem(CHATBOT_LOG_KEY, JSON.stringify(mergedChat));
+
+    return {
+      success: true,
+      isKvConfigured: data.isKvConfigured,
+      provider: data.provider,
+      sessions: mergedSessions,
+      chatLogs: mergedChat
+    };
+  } catch (err) {
+    console.error('syncWithCloudSessions error:', err);
+    return {
+      success: false,
+      sessions: getSessionsLog(),
+      chatLogs: getChatbotLog(),
+      error: err.message
+    };
   }
 }
 

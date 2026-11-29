@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { X, Lock, Upload, Plus, FileText, HelpCircle, Sparkles, Check, Download, AlertCircle, Trash2, Key, Bot, ExternalLink, Mic, Play, Pause, Heart, Clock, RotateCcw, Eye, MessageSquare, History, Search, RefreshCw, Mail, Send } from 'lucide-react';
-import { getSessionsLog, getChatbotLog, clearActivityLogs } from '../services/activityTracker.js';
+import { X, Lock, Upload, Plus, FileText, HelpCircle, Sparkles, Check, Download, AlertCircle, Trash2, Key, Bot, ExternalLink, Mic, Play, Pause, Heart, Clock, RotateCcw, Eye, MessageSquare, History, Search, RefreshCw, Mail, Send, Cloud, Globe } from 'lucide-react';
+import { getSessionsLog, getChatbotLog, clearActivityLogs, syncWithCloudSessions, getCloudKvConfig, saveCloudKvConfig } from '../services/activityTracker.js';
 import { getEmailConfig, saveEmailConfig, getSentEmailLogs, sendCustomSystemMessage, sendAutomaticExamReport, buildSystemEmailHtml } from '../services/emailService.js';
 
 const ADMIN_PIN = "1617"; // Secret code for Eng. Tarek ONLY
@@ -226,10 +226,34 @@ export default function AdminDashboard({
   const [chatLogList, setChatLogList] = useState([]);
   const [chatSearchQuery, setChatSearchQuery] = useState('');
   const [activitySubTab, setActivitySubTab] = useState('sessions');
+  const [isCloudSyncing, setIsCloudSyncing] = useState(false);
+  const [cloudSyncInfo, setCloudSyncInfo] = useState(null);
+  const [cloudKvConfig, setCloudKvConfig] = useState(() => getCloudKvConfig());
+  const [showKvSetup, setShowKvSetup] = useState(false);
 
-  const refreshActivityData = () => {
+  const refreshActivityData = async () => {
+    // Immediate local load
     setSessionsList(getSessionsLog());
     setChatLogList(getChatbotLog());
+    
+    // Cloud Sync with Vercel API
+    setIsCloudSyncing(true);
+    try {
+      const syncRes = await syncWithCloudSessions();
+      if (syncRes?.sessions) setSessionsList(syncRes.sessions);
+      if (syncRes?.chatLogs) setChatLogList(syncRes.chatLogs);
+      setCloudSyncInfo(syncRes);
+    } catch (e) {
+      console.error('Cloud sync error:', e);
+    } finally {
+      setIsCloudSyncing(false);
+    }
+  };
+
+  const handleSaveKvConfig = (newConfig) => {
+    saveCloudKvConfig(newConfig);
+    setCloudKvConfig(newConfig);
+    refreshActivityData();
   };
 
   useEffect(() => {
@@ -1263,17 +1287,34 @@ export default function AdminDashboard({
                       <span>سجل نشاط دكتورة شيرين والمحادثات (خاص بطارق 💍)</span>
                     </h4>
                     <p className="text-xs text-slate-500 mt-1">
-                      بيانات حية تسجل متى فتحت شيري الموقع ومتى خرجت في كل مرة، وكل سؤال تسأله للشات بوت بدون أي إشعار.
+                      بيانات حية تسجل متى فتحت شيري الموقع ومتى خرجت في كل مرة، ونوع جهازها، والمزامنة السحابية من أي مكان.
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {/* Cloud Status Badge */}
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold border shadow-2xs bg-white text-pink-800 border-pink-200">
+                      <Cloud className={`w-3.5 h-3.5 ${isCloudSyncing ? 'text-pink-500 animate-spin' : 'text-emerald-500'}`} />
+                      <span>{isCloudSyncing ? 'جاري المزامنة مع Vercel...' : (cloudSyncInfo?.isKvConfigured ? 'Vercel KV متصل 🟢' : 'سحابة فرسال نشطة ☁️')}</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowKvSetup(prev => !prev)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer"
+                      title="إعدادات التخزين السحابي Vercel KV"
+                    >
+                      <Globe className="w-3.5 h-3.5 text-slate-500" />
+                      <span>إعدادات السحابة</span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={refreshActivityData}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-pink-200 text-xs font-bold text-pink-700 hover:bg-pink-100 transition-colors shadow-2xs cursor-pointer"
+                      disabled={isCloudSyncing}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-xs font-bold transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
                     >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      <span>تحديث السجل</span>
+                      <RefreshCw className={`w-3.5 h-3.5 ${isCloudSyncing ? 'animate-spin' : ''}`} />
+                      <span>تحديث ومزامنة سحابية</span>
                     </button>
                     <button
                       type="button"
@@ -1290,6 +1331,61 @@ export default function AdminDashboard({
                     </button>
                   </div>
                 </div>
+
+                {/* Vercel KV Setup Helper Box */}
+                {showKvSetup && (
+                  <div className="p-4 bg-white rounded-2xl border-2 border-pink-300 shadow-sm space-y-3 text-xs text-slate-700">
+                    <div className="flex items-center justify-between pb-2 border-b border-pink-100 font-bold text-pink-700">
+                      <span className="flex items-center gap-1.5">
+                        <Cloud className="w-4 h-4" />
+                        <span>الربط السحابي المباشر عبر Vercel KV / Upstash Redis ☁️</span>
+                      </span>
+                      <button onClick={() => setShowKvSetup(false)} className="text-slate-400 hover:text-slate-600">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="space-y-2 leading-relaxed">
+                      <p>
+                        <strong>كيف يعمل الربط السحابي المركزي؟</strong> عندما تفتح شيري الموقع من هاتفها أو حاسوبها في أي مكان، يتم إرسال بيانات الجلسة فوراً لسيرفر <code className="bg-slate-100 px-1 rounded">/api/sessions</code> على Vercel، لتظهر لك هنا على اللابتوب بدون الحاجة لمشاركة المتصفح!
+                      </p>
+                      <div className="bg-pink-50 p-3 rounded-xl border border-pink-200 space-y-1.5">
+                        <p className="font-bold text-pink-900">✨ للتفعيل بنقرة واحدة من لوحة Vercel:</p>
+                        <ol className="list-decimal list-inside space-y-1 text-slate-700 pr-2">
+                          <li>افتح مشروعك في <a href="https://vercel.com/dashboard" target="_blank" rel="noopener noreferrer" className="text-pink-600 font-bold underline">Vercel Dashboard</a>.</li>
+                          <li>اذهب لتبويب <strong>Storage</strong> ثم اختر <strong>Create Database</strong> واختر <strong>KV (Redis)</strong>.</li>
+                          <li>اختر <strong>Connect to Project</strong> ثم اربطه بمشروع <code className="bg-white px-1 rounded">My-Soul-Study</code>.</li>
+                          <li>سيقوم Vercel تلقائياً بتعيين المتغيرات <code className="bg-white px-1 rounded">KV_REST_API_URL</code> و <code className="bg-white px-1 rounded">KV_REST_API_TOKEN</code> وتفعيل المزامنة اللحظية للأبد!</li>
+                        </ol>
+                      </div>
+
+                      {/* Manual Upstash input optional */}
+                      <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row gap-2 items-center">
+                        <input
+                          type="text"
+                          placeholder="KV_REST_API_URL (اختياري لو أردت إدخال رابط مخصص يدوي)"
+                          value={cloudKvConfig.kvUrl || ''}
+                          onChange={(e) => setCloudKvConfig(prev => ({ ...prev, kvUrl: e.target.value }))}
+                          className="flex-1 w-full p-2 rounded-xl border border-slate-200 text-xs"
+                        />
+                        <input
+                          type="password"
+                          placeholder="KV_REST_API_TOKEN"
+                          value={cloudKvConfig.kvToken || ''}
+                          onChange={(e) => setCloudKvConfig(prev => ({ ...prev, kvToken: e.target.value }))}
+                          className="flex-1 w-full p-2 rounded-xl border border-slate-200 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleSaveKvConfig(cloudKvConfig)}
+                          className="px-3 py-2 bg-pink-600 hover:bg-pink-700 text-white rounded-xl font-bold shrink-0 cursor-pointer"
+                        >
+                          حفظ الإعدادات
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Sub-Tabs: Sessions vs Chatbot Questions */}
                 <div className="flex items-center gap-2 border-b border-pink-100 pb-2">
