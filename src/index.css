@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -461,3 +463,160 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #ec4899;
 }
+
+/* ==========================================================================
+   Comprehensive Dark Mode (الوضع الليلي الملكي الكامل للموقع)
+   ========================================================================== */
+
+html.dark {
+  color-scheme: dark;
+}
+
+html.dark, 
+html.dark body {
+  background-color: #080c16;
+  color: #f1f5f9;
+}
+
+html.dark #root {
+  background-color: #080c16;
+}
+
+html.dark .glass-card {
+  background: rgba(17, 24, 39, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(244, 114, 182, 0.2);
+  color: #f1f5f9;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+}
+
+html.dark .glass-nav {
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(244, 114, 182, 0.22);
+  color: #f1f5f9;
+}
+
+html.dark .modal-panel {
+  background: #0f172a;
+  color: #f1f5f9;
+  border-color: rgba(244, 114, 182, 0.25);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+}
+
+html.dark .chat-panel {
+  background: #0f172a;
+  color: #f1f5f9;
+  border-color: rgba(244, 114, 182, 0.25);
+}
+
+html.dark .pdf-panel--fullscreen {
+  background: #0b0f19;
+  color: #f1f5f9;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: #090d16;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #9d174d;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #db2777;
+}
+
+/* Dark mode surface transitions & contrast harmonizers */
+html.dark .bg-white {
+  background-color: #131c31 !important;
+  color: #f1f5f9;
+}
+
+html.dark .bg-slate-50 {
+  background-color: #0b1120 !important;
+}
+
+html.dark .bg-slate-100 {
+  background-color: #192238 !important;
+  color: #cbd5e1;
+}
+
+html.dark .bg-pink-50 {
+  background-color: #221327 !important;
+  color: #fbcfe8;
+}
+
+html.dark .bg-purple-50 {
+  background-color: #1c132c !important;
+  color: #e9d5ff;
+}
+
+html.dark .bg-rose-50 {
+  background-color: #241122 !important;
+  color: #fecdd3;
+}
+
+html.dark .bg-emerald-50 {
+  background-color: #0e241c !important;
+  color: #a7f3d0;
+}
+
+html.dark .bg-amber-50 {
+  background-color: #241e0b !important;
+  color: #fde68a;
+}
+
+html.dark .border-slate-100,
+html.dark .border-slate-200 {
+  border-color: #2a374e !important;
+}
+
+html.dark .border-pink-100,
+html.dark .border-pink-200 {
+  border-color: rgba(244, 114, 182, 0.22) !important;
+}
+
+html.dark .border-purple-100,
+html.dark .border-purple-200 {
+  border-color: rgba(168, 85, 247, 0.22) !important;
+}
+
+html.dark .border-rose-100,
+html.dark .border-rose-200 {
+  border-color: rgba(244, 63, 94, 0.22) !important;
+}
+
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: #f8fafc !important;
+}
+
+html.dark .text-slate-700 {
+  color: #e2e8f0 !important;
+}
+
+html.dark .text-slate-600,
+html.dark .text-slate-500 {
+  color: #94a3b8 !important;
+}
+
+html.dark .text-slate-400 {
+  color: #64748b !important;
+}
+
+html.dark input:not([type='checkbox']):not([type='radio']),
+html.dark textarea,
+html.dark select {
+  background-color: #192238 !important;
+  color: #f8fafc !important;
+  border-color: #3b4b68 !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b !important;
+}
+

@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Heart, Sparkles, Gamepad2, Lock, BookMarked, Mic, Timer, Menu, X, Calendar, Mail, Phone } from 'lucide-react';
+import { Heart, Sparkles, Gamepad2, Lock, BookMarked, Mic, Timer, Menu, X, Calendar, Mail, Phone, Sun, Moon } from 'lucide-react';
 
 export default function Navbar({
-  points, notesCount = 0, onOpenRewards, onOpenEntertainment, onOpenEmergencyHug,
+  points, notesCount = 0, isDarkMode = false, onToggleDarkMode, onOpenRewards, onOpenEntertainment, onOpenEmergencyHug,
   onOpenNotebook, onOpenVoiceNotes, onOpenFocusTimer, onOpenSchedule, onOpenWelcomeLetter, onOpenAdmin, onOpenContact, onGoHome
 }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -41,6 +41,24 @@ export default function Navbar({
         </button>
 
         <div className="flex shrink-0 items-center gap-2">
+          {/* Dark / Light Mode Toggle */}
+          <button
+            type="button"
+            onClick={onToggleDarkMode}
+            className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-pink-200 dark:border-slate-700 bg-white/90 dark:bg-slate-800 text-slate-700 dark:text-amber-300 hover:bg-pink-50 dark:hover:bg-slate-700 px-2.5 text-xs font-bold transition-all shadow-2xs"
+            title={isDarkMode ? 'التبديل إلى الوضع النهاري ☀️' : 'التبديل إلى الوضع الليلي 🌙'}
+            aria-label="تبديل الوضع الليلي والنهاري"
+          >
+            {isDarkMode ? (
+              <Sun className="h-4 w-4 text-amber-400 shrink-0" />
+            ) : (
+              <Moon className="h-4 w-4 text-purple-600 shrink-0" />
+            )}
+            <span className="hidden sm:inline font-bold">
+              {isDarkMode ? 'نهاري ☀️' : 'ليلي 🌙'}
+            </span>
+          </button>
+
           {/* Direct Contact Button in Header */}
           <button
             type="button"
@@ -56,7 +74,7 @@ export default function Navbar({
           <button
             type="button"
             onClick={() => { setIsMenuOpen(false); onOpenRewards(); }}
-            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-pink-200 bg-gradient-to-r from-pink-50 to-rose-100/70 px-2.5 text-sm font-bold text-pink-700 hover:from-pink-100 hover:to-rose-200/80 sm:px-3.5"
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-pink-200 dark:border-slate-700 bg-gradient-to-r from-pink-50 to-rose-100/70 dark:from-pink-950/60 dark:to-rose-900/60 px-2.5 text-sm font-bold text-pink-700 dark:text-pink-300 hover:from-pink-100 hover:to-rose-200/80 sm:px-3.5"
             title="متجر مكافآت طارق"
             aria-label={`متجر المكافآت، رصيدك ${points} نقطة`}
           >
@@ -69,7 +87,7 @@ export default function Navbar({
             aria-expanded={isMenuOpen}
             aria-controls="site-tools"
             aria-label={isMenuOpen ? 'إغلاق قائمة الأدوات' : 'فتح قائمة الأدوات'}
-            className="flex h-11 w-11 items-center justify-center rounded-xl border border-pink-200 bg-white text-pink-700 hover:bg-pink-50 2xl:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-pink-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-pink-700 dark:text-pink-400 hover:bg-pink-50 dark:hover:bg-slate-700 2xl:hidden"
           >
             {isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -77,7 +95,7 @@ export default function Navbar({
 
         <div
           id="site-tools"
-          className={`${isMenuOpen ? 'grid' : 'hidden'} w-full grid-cols-2 gap-2 border-t border-pink-100 pt-3 sm:grid-cols-3 2xl:flex 2xl:w-auto 2xl:border-0 2xl:pt-0`}
+          className={`${isMenuOpen ? 'grid' : 'hidden'} w-full grid-cols-2 gap-2 border-t border-pink-100 dark:border-slate-800 pt-3 sm:grid-cols-3 2xl:flex 2xl:w-auto 2xl:border-0 2xl:pt-0`}
         >
           {tools.map(({ label, title, icon: Icon, onClick, highlight, count }) => (
             <button
@@ -88,10 +106,10 @@ export default function Navbar({
               className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold transition-colors ${
                 highlight
                   ? 'border-emerald-400 bg-gradient-to-r from-emerald-500 to-teal-500 text-white hover:from-emerald-600 hover:to-teal-600 shadow-xs'
-                  : 'border-pink-200 bg-white/90 text-slate-700 hover:bg-pink-50 hover:text-pink-600'
+                  : 'border-pink-200 dark:border-slate-700 bg-white/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-pink-50 dark:hover:bg-slate-700 hover:text-pink-600 dark:hover:text-pink-300'
               }`}
             >
-              <Icon className={`h-4 w-4 shrink-0 ${highlight ? 'text-white' : 'text-pink-500'}`} />
+              <Icon className={`h-4 w-4 shrink-0 ${highlight ? 'text-white' : 'text-pink-500 dark:text-pink-400'}`} />
               <span>{label}</span>
               {count > 0 && <span className="min-w-5 rounded-full bg-pink-500 px-1 text-[10px] text-white">{count}</span>}
             </button>

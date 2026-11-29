@@ -149,6 +149,35 @@ export default function App() {
     if (typeof window === 'undefined') return false;
     return !sessionStorage.getItem('shery_study_gate_unlocked');
   });
+
+  // Dark mode state with persistence
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    try {
+      const savedTheme = localStorage.getItem('shery_theme');
+      if (savedTheme) return savedTheme === 'dark';
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (isDarkMode) {
+        document.documentElement.classList.add('dark');
+        document.documentElement.setAttribute('data-theme', 'dark');
+        localStorage.setItem('shery_theme', 'dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.setAttribute('data-theme', 'light');
+        localStorage.setItem('shery_theme', 'light');
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, [isDarkMode]);
+
+  const toggleDarkMode = () => setIsDarkMode(prev => !prev);
   const [loveMessageIndex, setLoveMessageIndex] = useState(() => {
     return Math.floor(Math.random() * LOVE_MESSAGES.length);
   });
@@ -398,12 +427,14 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-rose-50/70 via-pink-50/30 to-white text-slate-800 pb-20 selection:bg-pink-200">
+    <div className="min-h-screen bg-gradient-to-b from-rose-50/70 via-pink-50/30 to-white dark:from-slate-950 dark:via-purple-950/40 dark:to-slate-950 text-slate-800 dark:text-slate-100 pb-20 selection:bg-pink-200 dark:selection:bg-pink-900 transition-colors duration-300">
 
       {/* Top Navigation */}
       <Navbar
         points={points}
         notesCount={notes.length}
+        isDarkMode={isDarkMode}
+        onToggleDarkMode={toggleDarkMode}
         onOpenRewards={() => setIsRewardsOpen(true)}
         onOpenEntertainment={() => setIsEntertainmentOpen(true)}
         onOpenEmergencyHug={() => setIsHugOpen(true)}
