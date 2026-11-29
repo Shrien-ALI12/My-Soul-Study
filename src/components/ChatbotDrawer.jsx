@@ -2,11 +2,70 @@ import React, { useState, useRef, useEffect } from 'react';
 import { 
   X, Send, Sparkles, Heart, Bot, Image as ImageIcon, Trash2, 
   Copy, Check, Maximize2, Minimize2, GraduationCap, Lightbulb, 
-  AlertCircle, ChevronDown, BookOpen, BookmarkPlus, Mic 
+  AlertCircle, ChevronDown, BookOpen, BookmarkPlus, Mic, HelpCircle, Info
 } from 'lucide-react';
 import { askGemini } from '../services/geminiService.js';
 import { logChatbotQuestion } from '../services/activityTracker.js';
 import FormattedMessage from './FormattedMessage.jsx';
+
+export const MODES_INFO = {
+  balanced: {
+    id: 'balanced',
+    title: 'شامل 🌸',
+    shortDesc: 'مذاكرة عامة: شرح علمي وافي مع تشجيع ودعم من طارق 🌸',
+    fullDesc: 'يجمع بين الشرح الأكاديمي الدقيق وكلام التشجيع والدعم الرقيق من حبيبك طارق. مناسب للمذاكرة اليومية وتلخيص الدروس ومراجعة النقاط الأساسية.',
+    whenToUse: 'لما تكوني بتذاكري مذاكرة عادية وعايزة تفهمي بتركيز وفي نفس الوقت تحسي بوجود طارق جنبك بيشجعك.',
+    placeholder: 'اسألي طارق في أي حاجة في المنهج أو المذاكرة...',
+    badgeColor: 'bg-pink-100 text-pink-700 border-pink-200',
+    chips: [
+      'لخص لي أهم محاور المحاضرة في نقاط 📝',
+      'إيه أهم أسئلة ممكن تيجي في الجزء ده؟ 🎯',
+      'راجع معايا أهم القوانين والمصطلحات 🔬'
+    ]
+  },
+  academic: {
+    id: 'academic',
+    title: 'دكتورة 🎓',
+    shortDesc: 'أكاديمي عميق: ميكانيزمات، معادلات، قواعد R/S ونيومان وفيشر 🎓',
+    fullDesc: 'وضع الأستاذ الدكتور في الكيمياء العضوية لتمهيدي الماجستير: يركز على الميكانيزمات الدقيقة، قواعد أولويات CIP، التوزيع الفراغي، والتفسيرات العلمية الدقيقة بالإنجليزية والعربية.',
+    whenToUse: 'لو عندك مسألة صعبة، ميكانيزم تفاعل، رسم مساقط، تحديد مركز كيرالي R/S، أو عايزة إجابة نموذجية للامتحان.',
+    placeholder: 'اكتبي سؤالك الأكاديمي، ميكانيزم، أو معادلة دقيقة لتمهيدي الماجستير...',
+    badgeColor: 'bg-purple-100 text-purple-700 border-purple-200',
+    chips: [
+      'إزاي أحدد R و S في مسقط فيشر لو الهيدروجين أفقي؟ 🧪',
+      'اشرح لي قواعد أولويات CIP بالتفصيل 🥇',
+      'قارن بين أيزومر E و Z مع مثال توضيحي 🔀'
+    ]
+  },
+  easy: {
+    id: 'easy',
+    title: 'تبسيط 💡',
+    shortDesc: 'فهم بروقان: تبسيط المفاهيم المعقدة بأمثلة وتشبيهات سهلة 💡',
+    fullDesc: 'يبسط أي مفهوم مكلكع بتشبيهات من الحياة اليومية وأسلوب سهل وبسيط يدخل الدماغ ويثبت في الذاكرة بدون أي تعقيد.',
+    whenToUse: 'لو قرأتي فكرة أو سلايد ومحستيش إنك فاهماها كويس، وعايزاها تتشرح بطريقة سهلة وسريعة ومن غير كلكعة.',
+    placeholder: 'اسألي عن أي مفهوم مكلكع وعايزة تفهميه ببساطة وبروقان...',
+    badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
+    chips: [
+      'بسط لي فكرة مركب Meso بمثال سهل من الحياة 🍇',
+      'ليه وضع Staggered أكثر استقراراً من Eclipsed؟ 💡',
+      'اشرح لي دوران الضوء المستقطب (+) و (-) ببساطة 🔦'
+    ]
+  },
+  romantic: {
+    id: 'romantic',
+    title: 'حب ودلع ❤️',
+    shortDesc: 'دعم نفسي وفرفشة: لو متوترة أو زهقتي وعايزة كلام حب من طارق 💍',
+    fullDesc: 'وضع حبيبك ومهندسك طارق الخاص: دعم نفسي عالي، كلام حب ودلع، فرفشة وتخفيف توتر الامتحانات، وتشجيع يخليكي ترجعي تذاكري بروقان وثقة!',
+    whenToUse: 'لما تحسي إن المذاكرة تقلت عليكي، أو متوترة، أو خايفة، أو محتاجة تفضفضي وتسمعي كلمة حلوة من طارق.',
+    placeholder: 'احكي لحبيبك طارق حاسة بإيه أو مالك يا روح قلبي...',
+    badgeColor: 'bg-rose-100 text-rose-700 border-rose-200',
+    chips: [
+      'أنا متوترة أوي من الامتحانات وخايفة يا طارق 🥺',
+      'قولي كلمة حلوة تشجعني أكمل مذاكرة ❤️',
+      'حاسة إني ناسية اللي ذاكرته ومش هلحق 🌸'
+    ]
+  }
+};
 
 const INITIAL_MESSAGES = [
   {
@@ -53,10 +112,13 @@ export default function ChatbotDrawer({
   const [selectedImage, setSelectedImage] = useState(null); // { base64, mimeType, preview }
   const [copiedId, setCopiedId] = useState(null);
   const [savedNoteId, setSavedNoteId] = useState(null);
+  const [showModeGuide, setShowModeGuide] = useState(false);
 
   const fileInputRef = useRef(null);
   const panelRef = useRef(null);
   const messagesRef = useRef(null);
+
+  const currentModeInfo = MODES_INFO[mode] || MODES_INFO.balanced;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -335,40 +397,119 @@ export default function ChatbotDrawer({
             </div>
 
             {/* Persona Modes Switcher */}
-            <div className="flex items-center gap-1.5 bg-black/10 p-1 rounded-xl text-xs font-bold">
+            <div className="flex items-center gap-1.5 bg-black/15 p-1 rounded-xl text-xs font-bold">
               <button
                 onClick={() => setMode('balanced')}
-                className={`flex-1 py-1 px-2 rounded-lg transition-all ${
-                  mode === 'balanced' ? 'bg-white text-pink-700 shadow-xs' : 'text-pink-100 hover:text-white'
+                className={`flex-1 py-1.5 px-2 rounded-lg transition-all text-center cursor-pointer ${
+                  mode === 'balanced' ? 'bg-white text-pink-700 shadow-xs' : 'text-pink-100 hover:text-white hover:bg-white/10'
                 }`}
+                title="مذاكرة عامة وشرح علمي مع تشجيع ودعم من طارق"
               >
                 شامل 🌸
               </button>
               <button
                 onClick={() => setMode('academic')}
-                className={`flex-1 py-1 px-2 rounded-lg transition-all ${
-                  mode === 'academic' ? 'bg-white text-pink-700 shadow-xs' : 'text-pink-100 hover:text-white'
+                className={`flex-1 py-1.5 px-2 rounded-lg transition-all text-center cursor-pointer ${
+                  mode === 'academic' ? 'bg-white text-purple-700 shadow-xs' : 'text-pink-100 hover:text-white hover:bg-white/10'
                 }`}
+                title="شرح أكاديمي دقيق وميكانيزمات ومعادلات لتمهيدي الماجستير"
               >
                 دكتورة 🎓
               </button>
               <button
                 onClick={() => setMode('easy')}
-                className={`flex-1 py-1 px-2 rounded-lg transition-all ${
-                  mode === 'easy' ? 'bg-white text-pink-700 shadow-xs' : 'text-pink-100 hover:text-white'
+                className={`flex-1 py-1.5 px-2 rounded-lg transition-all text-center cursor-pointer ${
+                  mode === 'easy' ? 'bg-white text-amber-700 shadow-xs' : 'text-pink-100 hover:text-white hover:bg-white/10'
                 }`}
+                title="تبسيط المفاهيم الصعبة بأمثلة وتشبيهات من الحياة"
               >
                 تبسيط 💡
               </button>
               <button
                 onClick={() => setMode('romantic')}
-                className={`flex-1 py-1 px-2 rounded-lg transition-all ${
-                  mode === 'romantic' ? 'bg-white text-pink-700 shadow-xs' : 'text-pink-100 hover:text-white'
+                className={`flex-1 py-1.5 px-2 rounded-lg transition-all text-center cursor-pointer ${
+                  mode === 'romantic' ? 'bg-white text-rose-700 shadow-xs' : 'text-pink-100 hover:text-white hover:bg-white/10'
                 }`}
+                title="دعم نفسي وكلام حب وفرفشة وتخفيف توتر من حبيبك طارق"
               >
                 حب ودلع ❤️
               </button>
             </div>
+
+            {/* Active Mode Quick Banner + Guide Toggle */}
+            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-black/20 text-white text-[11px] font-medium backdrop-blur-xs">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-300 animate-pulse shrink-0" />
+                <span className="truncate">{currentModeInfo.shortDesc}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowModeGuide((prev) => !prev)}
+                className="shrink-0 px-2 py-0.5 rounded-md bg-white/20 hover:bg-white/30 text-[10px] font-bold text-white transition-all flex items-center gap-1 border border-white/20 cursor-pointer"
+                title="عرض تفاصيل كل مود ولماذا تستخدميه"
+              >
+                <HelpCircle className="w-3 h-3 text-amber-200" />
+                <span>{showModeGuide ? 'إخفاء الدليل' : 'دليل المودات 🎯'}</span>
+              </button>
+            </div>
+
+            {/* Modal / Expandable Guide to all 4 modes */}
+            {showModeGuide && (
+              <div className="p-3 bg-white text-slate-800 rounded-xl shadow-xl border border-pink-200 space-y-2 text-xs">
+                <div className="flex items-center justify-between pb-1 border-b border-pink-100">
+                  <div className="font-bold flex items-center gap-1.5 text-pink-700">
+                    <Sparkles className="w-4 h-4" />
+                    <span>دليل اختيار المود المناسب لسؤالك يا دكتورة 🎯</span>
+                  </div>
+                  <button
+                    onClick={() => setShowModeGuide(false)}
+                    className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-0.5">
+                  {Object.values(MODES_INFO).map((mInfo) => {
+                    const isActive = mode === mInfo.id;
+                    return (
+                      <div
+                        key={mInfo.id}
+                        onClick={() => {
+                          setMode(mInfo.id);
+                          setShowModeGuide(false);
+                        }}
+                        className={`p-2.5 rounded-xl border transition-all cursor-pointer ${
+                          isActive
+                            ? 'border-pink-500 bg-pink-50 ring-1 ring-pink-400'
+                            : 'border-slate-200 hover:border-pink-300 bg-slate-50/50 hover:bg-pink-50/30'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-bold text-slate-900 flex items-center gap-1">
+                            {mInfo.title}
+                            {isActive && <span className="text-[10px] text-pink-600 font-bold">(النشط حالياً ✓)</span>}
+                          </span>
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold border ${mInfo.badgeColor}`}>
+                            {mInfo.id === 'balanced' && 'شامل'}
+                            {mInfo.id === 'academic' && 'أكاديمي'}
+                            {mInfo.id === 'easy' && 'تبسيط'}
+                            {mInfo.id === 'romantic' && 'حب ودعم'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 leading-relaxed mb-1.5">
+                          {mInfo.fullDesc}
+                        </p>
+                        <div className="bg-amber-50 text-amber-900 p-1.5 rounded-lg text-[10px] font-medium border border-amber-200/60">
+                          <span className="font-bold text-amber-800">اسألي هنا إمتى؟ </span>
+                          {mInfo.whenToUse}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Active Context Bar if studying specific lecture */}
@@ -527,11 +668,22 @@ export default function ChatbotDrawer({
               </button>
             )}
 
+            {/* Mode-tailored prompt chips */}
+            {currentModeInfo.chips?.map((chip, idx) => (
+              <button
+                key={`mode-chip-${idx}`}
+                onClick={() => handleQuickPrompt(chip)}
+                className="px-2.5 py-1 rounded-xl bg-rose-100/80 text-rose-900 border border-rose-300 hover:bg-rose-200 transition-colors shadow-2xs cursor-pointer font-medium shrink-0"
+              >
+                {chip}
+              </button>
+            ))}
+
             {courseChips.map((chip, idx) => (
               <button
                 key={idx}
                 onClick={() => handleQuickPrompt(chip)}
-                className="px-2.5 py-1 rounded-xl bg-white text-pink-700 border border-pink-200 hover:bg-pink-100 transition-colors shadow-2xs cursor-pointer"
+                className="px-2.5 py-1 rounded-xl bg-white text-pink-700 border border-pink-200 hover:bg-pink-100 transition-colors shadow-2xs cursor-pointer shrink-0"
               >
                 {chip}
               </button>
@@ -565,7 +717,7 @@ export default function ChatbotDrawer({
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-              placeholder="اسألي حبيبك طارق في أي ميكانيزم، أو فضفضي يا روحي..."
+              placeholder={currentModeInfo.placeholder}
               className="min-w-0 w-0 flex-1 py-2.5 px-3 rounded-xl bg-pink-50/40 border border-pink-200 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-pink-500"
               aria-label="رسالتك لطارق"
             />
