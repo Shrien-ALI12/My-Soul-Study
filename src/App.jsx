@@ -130,6 +130,7 @@ export default function App() {
 
   // Navigation & Modals state
   const [selectedCourse, setSelectedCourse] = useState(null);
+  const [autoOpenExam, setAutoOpenExam] = useState(false);
   const [isHugOpen, setIsHugOpen] = useState(false);
   const [isEntertainmentOpen, setIsEntertainmentOpen] = useState(false);
   const [isRewardsOpen, setIsRewardsOpen] = useState(false);
@@ -504,9 +505,10 @@ export default function App() {
                   <CourseCard
                     key={course.id}
                     course={course}
-                    onSelectCourse={(c) => {
+                    onSelectCourse={(c, openExam = false) => {
                       setSelectedCourse(c);
                       setActiveLecture(c.lectures?.[0] || null);
+                      setAutoOpenExam(openExam);
                     }}
                   />
                 ))}
@@ -518,10 +520,12 @@ export default function App() {
             <CourseDetail
               key={selectedCourse.id}
               course={selectedCourse}
+              autoOpenExam={autoOpenExam}
               onBack={() => {
                 setActiveLecture(null);
                 setSelectedCourse(null);
                 setIsSplitView(false);
+                setAutoOpenExam(false);
               }}
               onEarnPoints={handleEarnPoints}
               onAskChatbot={handleAskChatbot}

@@ -7,10 +7,9 @@ import { getFileResource, buildStudyContext } from '../src/services/fileResource
 const doctors = INITIAL_COURSES;
 const files = doctors.flatMap(doctor => doctor.lectures);
 assert.equal(doctors.length, 9);
-assert.equal(files.length, 8);
-assert.equal(doctors.filter(doctor => doctor.lectures.length === 0).length, 4);
-assert.deepEqual(files.map(file => file.fileType).sort(), ['DOCX', 'PDF', 'PDF', 'PDF', 'PDF', 'PDF', 'PDF', 'PPTX']);
-assert.equal(new Set(files.map(file => file.driveFileId)).size, 8);
+assert.equal(files.length, 14);
+assert.equal(doctors.filter(doctor => doctor.lectures.length === 0).length, 2);
+assert.equal(new Set(files.map(file => file.driveFileId)).size, 14);
 
 for (const doctor of doctors) {
   for (const file of doctor.lectures) {

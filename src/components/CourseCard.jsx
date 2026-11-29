@@ -1,5 +1,5 @@
 import React from 'react';
-import { Users, FileText, HelpCircle, Sparkles, ChevronLeft } from 'lucide-react';
+import { Users, FileText, HelpCircle, Sparkles, ChevronLeft, Award } from 'lucide-react';
 
 export default function CourseCard({ course, onSelectCourse }) {
   const count = course.lectures?.length || 0;
@@ -21,9 +21,15 @@ export default function CourseCard({ course, onSelectCourse }) {
             <div key={label} className="rounded-xl bg-pink-50 p-2"><Icon className="h-4 w-4 mx-auto text-pink-500 mb-1" /><strong className="block text-pink-700">{number}</strong><span className="text-slate-500">{label}</span></div>
           ))}
         </div>
-        <button type="button" onClick={() => onSelectCourse(course)} className="w-full min-h-11 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-400 px-4 py-3 text-sm font-bold text-white hover:from-pink-600 hover:to-rose-500">
-          <span>عرض ملفات الدكتور</span><ChevronLeft className="h-4 w-4" />
-        </button>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => onSelectCourse(course)} className="flex-1 min-h-11 flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-400 px-3 py-2.5 text-xs sm:text-sm font-bold text-white hover:from-pink-600 hover:to-rose-500 shadow-sm transition-all">
+            <span>المحاضرات</span><ChevronLeft className="h-4 w-4" />
+          </button>
+          <button type="button" onClick={() => onSelectCourse(course, true)} className="min-h-11 flex items-center justify-center gap-1.5 rounded-xl border border-pink-300 bg-gradient-to-r from-pink-50 to-purple-50 px-3 py-2.5 text-xs sm:text-sm font-bold text-pink-700 hover:bg-pink-100 transition-all shadow-xs" title={`دخول قاعة امتحانات ${course.nameAr}`}>
+            <Award className="h-4 w-4 text-pink-600" />
+            <span>الامتحان 📝</span>
+          </button>
+        </div>
       </div>
     </article>
   );

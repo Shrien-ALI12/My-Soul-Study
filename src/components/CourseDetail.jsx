@@ -1,16 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowRight, FileText, HelpCircle, Sparkles, ExternalLink, BookOpen } from 'lucide-react';
+import { ArrowRight, FileText, HelpCircle, Sparkles, ExternalLink, BookOpen, Award } from 'lucide-react';
 import PdfViewer from './PdfViewer.jsx';
 import FlashcardsView from './FlashcardsView.jsx';
 import QuizView from './QuizView.jsx';
 import FormattedMessage from './FormattedMessage.jsx';
+import DoctorExamModal from './DoctorExamModal.jsx';
 import { getFileResource } from '../services/fileResources.js';
 import { getFileStudy } from '../services/catalogService.js';
 
-export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbot, isSplitView, onToggleSplitView, onLectureChange }) {
+export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbot, isSplitView, onToggleSplitView, onLectureChange, autoOpenExam = false }) {
   const files = course.lectures || [];
   const [selectedId, setSelectedId] = useState(files[0]?.id || null);
   const [activeTab, setActiveTab] = useState('file');
+  const [isExamOpen, setIsExamOpen] = useState(Boolean(autoOpenExam));
+
+  useEffect(() => {
+    if (autoOpenExam) {
+      setIsExamOpen(true);
+    }
+  }, [autoOpenExam]);
   const selectedFile = files.find(file => file.id === selectedId) || files[0] || null;
   const study = getFileStudy(course, selectedFile);
   const questions = study?.questions || [];
@@ -24,8 +32,26 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
       <header className="glass-card rounded-3xl p-4 sm:p-7 border border-pink-200">
         <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-pink-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 mb-4"><ArrowRight className="h-4 w-4" />الرجوع لكل الدكاترة</button>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div><p className="text-xs font-bold text-pink-600 mb-1">ملفات ومحاضرات الدكتور</p><h2 className="text-2xl sm:text-3xl font-black text-slate-800">{course.nameAr}</h2><p className="text-sm text-slate-500 mt-2">اختاري الملف، وبعده افتحي مذاكرته أو أسئلته الخاصة به.</p></div>
-          {course.driveFolderUrl && <a href={course.driveFolderUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-pink-200 bg-pink-50 px-3 py-2 text-xs font-bold text-pink-700"><ExternalLink className="h-4 w-4" />مجلد الدكتور على درايف</a>}
+          <div>
+            <p className="text-xs font-bold text-pink-600 mb-1">ملفات ومحاضرات الدكتور</p>
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-800">{course.nameAr}</h2>
+            <p className="text-sm text-slate-500 mt-2">اختاري الملف، وبعده افتحي مذاكرته أو أسئلته الخاصة به.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setIsExamOpen(true)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white px-4 py-2 text-xs sm:text-sm font-black shadow-md shadow-pink-200 hover:shadow-lg hover:opacity-95 transition-all"
+            >
+              <Award className="h-4 w-4" />
+              <span>قاعة امتحانات {course.nameAr} 📝</span>
+            </button>
+            {course.driveFolderUrl && (
+              <a href={course.driveFolderUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-pink-200 bg-pink-50 px-3 py-2 text-xs font-bold text-pink-700">
+                <ExternalLink className="h-4 w-4" />مجلد الدكتور على درايف
+              </a>
+            )}
+          </div>
         </div>
       </header>
 
@@ -51,9 +77,34 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
             <div className="glass-card rounded-2xl p-4 sm:p-6 border border-pink-200"><h4 className="font-bold text-pink-700 flex items-center gap-2 mb-3"><BookOpen className="h-4 w-4" />ملخص الملف</h4>{study?.summary ? <FormattedMessage text={study.summary} /> : <p className="text-sm text-slate-500">لم يُضف ملخص لهذا الملف بعد.</p>}{study?.sourceNote && <p className="text-xs text-slate-400 mt-4 border-t border-pink-100 pt-3">{study.sourceNote}</p>}</div>
             <FlashcardsView key={selectedFile.id} flashcards={cards} summaries={study.summaries} onEarnPoints={onEarnPoints} />
           </div>}
-          {selectedFile && activeTab === 'quiz' && <QuizView key={selectedFile.id} questions={questions} courseTitle={`${course.nameAr} — ${selectedFile.title}`} onEarnPoints={onEarnPoints} onAskChatbot={onAskChatbot} />}
+          {selectedFile && activeTab === 'quiz' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-gradient-to-r from-pink-50 via-rose-50 to-purple-50 border border-pink-200 shadow-xs">
+                <div className="text-xs sm:text-sm text-slate-700">
+                  <span className="font-black text-pink-700 block sm:inline ml-1">جاهزة لتجربة الامتحان الشامل والمخصص؟ 🎓</span>
+                  تقدري تفتحي قاعة الامتحانات المخصصة مع خيارات الوقت ومود التدريب ومود الامتحان الحقيقي!
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsExamOpen(true)}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-600 text-white text-xs font-bold shadow-sm hover:opacity-95 transition-all"
+                >
+                  دخول قاعة امتحانات {course.nameAr} 📝
+                </button>
+              </div>
+              <QuizView key={selectedFile.id} questions={questions} courseTitle={`${course.nameAr} — ${selectedFile.title}`} onEarnPoints={onEarnPoints} onAskChatbot={onAskChatbot} />
+            </div>
+          )}
         </section>
       </div>
+
+      <DoctorExamModal
+        isOpen={isExamOpen}
+        onClose={() => setIsExamOpen(false)}
+        doctor={course}
+        onEarnPoints={onEarnPoints}
+        onAskChatbot={onAskChatbot}
+      />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { SOAP_QUESTIONS, SOAP_FLASHCARDS } from './soapQuestionBank.js';
+import { HANY_STEREOCHEMISTRY_QUESTIONS } from './hanyStereoQuestions.js';
 
 // Every pack belongs to one Drive file. Questions authored for the site are
 // revision exercises, not a claim that they are official exam questions.
@@ -359,3 +360,8 @@ FILE_STUDY_DATA[soapBookId] = {
   questions: SOAP_QUESTIONS.filter((_, index) => [0, 1, 2, 4, 5, 7, 9, 13, 17, 22].includes(index)).map((question, index) => ({ ...question, id: `study-${soapBookId}-question-${index + 1}`, studyFileId: soapBookId })),
   flashcards: SOAP_FLASHCARDS.slice(0, 8).map((card, index) => ({ ...card, id: `study-${soapBookId}-card-${index + 1}`, studyFileId: soapBookId }))
 };
+
+const hanyStereoId = '1W7WydbxG1DF6_r98Sb_nreFj1lOt1i40';
+if (FILE_STUDY_DATA[hanyStereoId]) {
+  FILE_STUDY_DATA[hanyStereoId].questions = HANY_STEREOCHEMISTRY_QUESTIONS;
+}
