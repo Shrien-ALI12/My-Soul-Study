@@ -48,6 +48,7 @@ export default function Navbar({
             className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-pink-200 dark:border-slate-700 bg-white/90 dark:bg-slate-800 text-slate-700 dark:text-amber-300 hover:bg-pink-50 dark:hover:bg-slate-700 px-2.5 text-xs font-bold transition-all shadow-2xs"
             title={isDarkMode ? 'التبديل إلى الوضع النهاري ☀️' : 'التبديل إلى الوضع الليلي 🌙'}
             aria-label="تبديل الوضع الليلي والنهاري"
+            aria-pressed={isDarkMode}
           >
             {isDarkMode ? (
               <Sun className="h-4 w-4 text-amber-400 shrink-0" />

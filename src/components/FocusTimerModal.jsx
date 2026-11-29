@@ -225,7 +225,7 @@ export default function FocusTimerModal({ isOpen, onClose, onEarnPoints }) {
               cx="112"
               cy="112"
               r="98"
-              stroke="#fdf2f4"
+              stroke="var(--surface-raised)"
               strokeWidth="10"
               fill="transparent"
             />

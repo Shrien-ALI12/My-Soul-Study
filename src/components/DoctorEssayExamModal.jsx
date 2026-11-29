@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { HANY_STEREO_ESSAY_QUESTIONS } from '../data/hanyStereoEssayQuestions.js';
 import { gradeEssayAnswer } from '../services/essayGradingService.js';
+import { sendAutomaticExamReport } from '../services/emailService.js';
 import ChemicalDiagram from './ChemicalDiagram.jsx';
 
 export default function DoctorEssayExamModal({ 
@@ -163,7 +164,7 @@ export default function DoctorEssayExamModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/80 backdrop-blur-md overflow-hidden">
-      <div className="relative w-full max-w-5xl h-[95vh] sm:h-[90vh] bg-white rounded-3xl shadow-2xl flex flex-col border border-pink-200 overflow-hidden">
+      <div role="dialog" aria-modal="true" aria-label="الامتحان المقالي والرسومات الكيميائية" className="relative w-full max-w-5xl h-[95vh] sm:h-[90vh] bg-white rounded-3xl shadow-2xl flex flex-col border border-pink-200 overflow-hidden">
         
         {/* Header */}
         <header className="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-pink-600 via-rose-600 to-purple-700 text-white flex items-center justify-between shrink-0 shadow-sm">
@@ -745,6 +746,21 @@ export default function DoctorEssayExamModal({
                 goToQuestion(currentIndex + 1);
               } else {
                 setShowReport(true);
+                // Dispatch auto report email
+                try {
+                  if (gradedQuestionsCount > 0) {
+                    sendAutomaticExamReport({
+                      doctorName: doctor?.nameAr || 'الكيمياء العضوية',
+                      examTitle: title || 'امتحان الأسئلة المقالية والميكانيزمات',
+                      examType: 'أسئلة مقالية وميكانيزمات (ورقة وقلم)',
+                      score: totalMarksEarned.toFixed(1),
+                      maxMarks: gradedQuestionsCount * 5,
+                      percentage: overallPercentage
+                    });
+                  }
+                } catch (e) {
+                  console.warn('Auto email error:', e);
+                }
               }
             }}
             className="px-5 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm shadow-pink-200 transition-all"

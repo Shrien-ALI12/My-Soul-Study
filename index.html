@@ -8,7 +8,19 @@
 
     <!-- PWA & Mobile Web App Meta Tags -->
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#f43f5e" />
+    <meta name="theme-color" content="#fff7fa" />
+    <script>
+      // Set the palette before the first paint, including the private gate.
+      (() => {
+        let saved;
+        try { saved = localStorage.getItem('shery_theme'); } catch {}
+        const dark = saved === 'dark';
+        document.documentElement.classList.toggle('dark', Boolean(dark));
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#0b1020' : '#fff7fa';
+      })();
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="عالم شيري 🌸" />

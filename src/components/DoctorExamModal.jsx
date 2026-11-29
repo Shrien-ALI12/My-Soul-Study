@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { getFileStudy } from '../services/catalogService.js';
 import { HANY_STEREO_ESSAY_QUESTIONS } from '../data/hanyStereoEssayQuestions.js';
+import { sendAutomaticExamReport } from '../services/emailService.js';
 import FormattedMessage from './FormattedMessage.jsx';
 import DoctorEssayExamModal from './DoctorEssayExamModal.jsx';
 
@@ -180,6 +181,21 @@ export default function DoctorExamModal({
       onEarnPoints(correctCount * 15);
     }
 
+    // Automatically dispatch performance report to Dr. Shireen's email
+    try {
+      const percent = Math.round((correctCount / activeQuestions.length) * 100);
+      sendAutomaticExamReport({
+        doctorName: doctor?.nameAr || 'الكيمياء العضوية',
+        examTitle: selectedLectureScope === 'all' ? 'امتحان شامل' : (lectures.find(l => l.id === selectedLectureScope)?.title || 'امتحان المحاضرة'),
+        examType: 'اختيار من متعدد (MCQ)',
+        score: correctCount,
+        maxMarks: activeQuestions.length,
+        percentage: percent
+      });
+    } catch (e) {
+      console.warn('Auto email dispatch note:', e);
+    }
+
     confetti({
       particleCount: 90,
       spread: 75,
@@ -230,7 +246,7 @@ export default function DoctorExamModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-md overflow-y-auto">
-      <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-pink-200 overflow-hidden my-auto flex flex-col max-h-[95vh]">
+      <div role="dialog" aria-modal="true" aria-label="قاعة الامتحانات" className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-pink-200 overflow-hidden my-auto flex flex-col max-h-[95vh]">
         
         {/* Modal Top Header */}
         <header className="flex items-center justify-between px-5 py-4 border-b border-pink-100 bg-gradient-to-r from-pink-50 via-rose-50 to-purple-50">

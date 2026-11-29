@@ -21,6 +21,7 @@ import { INITIAL_REWARDS } from './data/rewardsData.js';
 import { LOVE_MESSAGES } from './data/loveMessagesData.js';
 import { mergeDoctorCatalog } from './services/catalogService.js';
 import { initSessionTracker } from './services/activityTracker.js';
+import { getPreferredTheme, applyTheme } from './services/themeService.js';
 
 const STORAGE_KEY_COURSES = "shery_study_doctors_v2";
 const LEGACY_STORAGE_KEY_COURSES = "shery_study_doctors_v1";
@@ -150,31 +151,10 @@ export default function App() {
     return !sessionStorage.getItem('shery_study_gate_unlocked');
   });
 
-  // Dark mode state with persistence
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    try {
-      const savedTheme = localStorage.getItem('shery_theme');
-      if (savedTheme) return savedTheme === 'dark';
-      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    } catch {
-      return false;
-    }
-  });
+  const [isDarkMode, setIsDarkMode] = useState(() => getPreferredTheme() === 'dark');
 
   useEffect(() => {
-    try {
-      if (isDarkMode) {
-        document.documentElement.classList.add('dark');
-        document.documentElement.setAttribute('data-theme', 'dark');
-        localStorage.setItem('shery_theme', 'dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-        document.documentElement.setAttribute('data-theme', 'light');
-        localStorage.setItem('shery_theme', 'light');
-      }
-    } catch (e) {
-      console.error(e);
-    }
+    applyTheme(isDarkMode ? 'dark' : 'light');
   }, [isDarkMode]);
 
   const toggleDarkMode = () => setIsDarkMode(prev => !prev);
@@ -427,7 +407,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-rose-50/70 via-pink-50/30 to-white dark:from-slate-950 dark:via-purple-950/40 dark:to-slate-950 text-slate-800 dark:text-slate-100 pb-20 selection:bg-pink-200 dark:selection:bg-pink-900 transition-colors duration-300">
+    <div className="app-shell min-h-screen bg-gradient-to-b from-rose-50/70 via-pink-50/30 to-white dark:from-slate-950 dark:via-purple-950/40 dark:to-slate-950 text-slate-800 dark:text-slate-100 pb-20 selection:bg-pink-200 dark:selection:bg-pink-900 transition-colors duration-300">
 
       {/* Top Navigation */}
       <Navbar

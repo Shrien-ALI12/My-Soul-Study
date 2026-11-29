@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { X, Lock, Upload, Plus, FileText, HelpCircle, Sparkles, Check, Download, AlertCircle, Trash2, Key, Bot, ExternalLink, Mic, Play, Pause, Heart, Clock, RotateCcw, Eye, MessageSquare, History, Search, RefreshCw } from 'lucide-react';
+import { X, Lock, Upload, Plus, FileText, HelpCircle, Sparkles, Check, Download, AlertCircle, Trash2, Key, Bot, ExternalLink, Mic, Play, Pause, Heart, Clock, RotateCcw, Eye, MessageSquare, History, Search, RefreshCw, Mail, Send } from 'lucide-react';
 import { getSessionsLog, getChatbotLog, clearActivityLogs } from '../services/activityTracker.js';
+import { getEmailConfig, saveEmailConfig, getSentEmailLogs, sendCustomSystemMessage, sendAutomaticExamReport, buildSystemEmailHtml } from '../services/emailService.js';
 
 const ADMIN_PIN = "1617"; // Secret code for Eng. Tarek ONLY
 
@@ -236,6 +237,50 @@ export default function AdminDashboard({
       refreshActivityData();
     }
   }, [isAuthenticated, activeTab]);
+
+  // Email Dispatcher State
+  const [emailConfig, setEmailConfig] = useState(() => getEmailConfig());
+  const [emailSubject, setEmailSubject] = useState('🌸 إشعار متابعة وتفوق أكاديمي — Shery\'s World');
+  const [emailHeadline, setEmailHeadline] = useState('مرحباً دكتورة شيرين 🌸');
+  const [emailMessage, setEmailMessage] = useState('رصدت منظومة المتابعة الذكية اليوم تميزكِ الاستثنائي في مذاكرة الكيمياء العضوية.\nخطوة تلو الأخرى نحو رسالة الماجستير بكل تفوق وفخر! ✨');
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailSendResult, setEmailSendResult] = useState(null);
+  const [emailPreviewOpen, setEmailPreviewOpen] = useState(false);
+  const [sentLogs, setSentLogs] = useState(() => getSentEmailLogs());
+
+  const handleUpdateEmailConfig = (updates) => {
+    const updated = saveEmailConfig(updates);
+    setEmailConfig(updated);
+  };
+
+  const handleSendCustomEmail = async (e) => {
+    e?.preventDefault();
+    if (!emailMessage.trim()) return;
+
+    setEmailSending(true);
+    setEmailSendResult(null);
+
+    try {
+      await sendCustomSystemMessage({
+        subject: emailSubject,
+        headline: emailHeadline,
+        messageText: emailMessage
+      });
+
+      setEmailSendResult({
+        success: true,
+        message: 'تم إرسال الإيميل بنجاح إلى shrieenabdella@gmail.com! 💌✨'
+      });
+      setSentLogs(getSentEmailLogs());
+    } catch (err) {
+      setEmailSendResult({
+        success: false,
+        message: `حدث خطأ أثناء الإرسال: ${err.message}`
+      });
+    } finally {
+      setEmailSending(false);
+    }
+  };
 
   const handleLogin = (e) => {
     e.preventDefault();
@@ -568,6 +613,16 @@ export default function AdminDashboard({
               >
                 <Eye className="w-3.5 h-3.5" />
                 <span>سجل نشاط شيري والمحادثات 👁️</span>
+              </button>
+
+              <button
+                onClick={() => { setActiveTab('emails'); setSentLogs(getSentEmailLogs()); }}
+                className={`py-2 px-3 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer ${
+                  activeTab === 'emails' ? 'bg-pink-500 text-white shadow-xs font-black' : 'text-slate-600 hover:text-pink-600'
+                }`}
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>إرسال رسائل الإيميل لشيرين 💌</span>
               </button>
             </div>
 
@@ -1444,6 +1499,339 @@ export default function AdminDashboard({
                     )}
                   </div>
                 )}
+
+              </div>
+            )}
+
+            {/* TAB 8: Emails Dispatcher & Progress Reports */}
+            {activeTab === 'emails' && (
+              <div className="space-y-6">
+                
+                {/* Header Card */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-pink-50 via-rose-50 to-purple-50 border border-pink-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-pink-600 to-purple-600 text-white flex items-center justify-center text-xl shadow-xs shrink-0">
+                      💌
+                    </div>
+                    <div>
+                      <h4 className="text-base font-black text-slate-800 flex items-center gap-2">
+                        <span>مركز التحكم في إشعارات ورسائل الإيميل لشيرين</span>
+                        <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-200">
+                          🟢 متصل بـ shrieenabdella@gmail.com
+                        </span>
+                      </h4>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        اكتب أي رسالة في بالك، وهتوصل لشيرين كإشعار رسمي تلقائي من المنصة كأن السيستم هو اللي باعتها لمتابعتها! 🌸
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 self-end sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => setEmailPreviewOpen(!emailPreviewOpen)}
+                      className="px-3 py-1.5 rounded-xl border border-purple-200 bg-white text-purple-700 hover:bg-purple-50 text-xs font-bold transition-colors flex items-center gap-1.5"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>{emailPreviewOpen ? 'إخفاء المعاينة' : 'معاينة شكل الإيميل 👁️'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Settings & Automation Bar */}
+                <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-4">
+                  <span className="text-xs font-black text-slate-800 block border-b border-slate-100 pb-2">
+                    ⚙️ إعدادات الإرسال والمتابعة التلقائية:
+                  </span>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {/* Auto Exam Reports Toggle */}
+                    <div className="p-3 rounded-xl bg-pink-50/60 border border-pink-100 flex items-center justify-between">
+                      <div>
+                        <span className="text-xs font-bold text-slate-800 block">إرسال تقرير بعد كل امتحان 🏆</span>
+                        <span className="text-[10px] text-slate-500">يرسل تقرير بنتيجتها وملاحظات طارق تلقائياً</span>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={emailConfig.autoExamReports}
+                        onChange={(e) => handleUpdateEmailConfig({ autoExamReports: e.target.checked })}
+                        className="w-4 h-4 text-pink-600 rounded focus:ring-pink-400 cursor-pointer"
+                      />
+                    </div>
+
+                    {/* Target Email (Shery) */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        بريد دكتورة شيرين (المستلم):
+                      </label>
+                      <input
+                        type="email"
+                        value={emailConfig.targetEmail}
+                        onChange={(e) => handleUpdateEmailConfig({ targetEmail: e.target.value })}
+                        placeholder="shrieenabdella@gmail.com"
+                        className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50 font-mono"
+                      />
+                    </div>
+
+                    {/* CC to Tarek */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        إيميل طارق (نسخة للمتابعة السرية):
+                      </label>
+                      <input
+                        type="email"
+                        value={emailConfig.tarekEmail}
+                        onChange={(e) => handleUpdateEmailConfig({ tarekEmail: e.target.value })}
+                        placeholder="ضع إيميلك لو تحب يوصلك نسخة"
+                        className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50 font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Resend API Key (Optional) */}
+                  <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="text-[11px] text-slate-500">
+                      <strong>🔑 مفتاح Resend API المجاني (اختياري):</strong> يتيح إرسال 3,000 إيميل شهرياً لـ Inbox مباشرة.
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="password"
+                        value={emailConfig.resendApiKey}
+                        onChange={(e) => handleUpdateEmailConfig({ resendApiKey: e.target.value })}
+                        placeholder="re_..."
+                        className="px-3 py-1 text-xs rounded-xl border border-slate-200 bg-slate-50 font-mono w-48 sm:w-60"
+                      />
+                      <span className="text-[10px] text-slate-400">
+                        {emailConfig.resendApiKey ? '✅ مفعّل' : '(يمكن تركه فارغاً)'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Secret Custom Message Composer */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-white border border-pink-200 shadow-2xs space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-pink-100 pb-3">
+                    <div>
+                      <h5 className="text-sm font-black text-slate-800">
+                        ✍️ كتابة وإرسال إشعار مخصص لشيرين:
+                      </h5>
+                      <span className="text-[11px] text-slate-500">
+                        الرسالة تظهر في إيميلها كإشعار رسمي من المنصة وبنفس ألوان Shery's World وتوقيع حبيبها طارق.
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Quick Preset Buttons */}
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-bold text-slate-600 block">
+                      ⚡ نماذج رسائل جاهزة سريعة (اضغط لتعبئة الرسالة فوراً):
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEmailSubject('🌸 إشعار تفوق أكاديمي من المنظومة — Shery\'s World');
+                          setEmailHeadline('مرحباً دكتورة شيرين روح قلب طارق 🌸');
+                          setEmailMessage('رصدت منظومة المتابعة الذكية اليوم تميزكِ الاستثنائي وإنجازكِ المشرف في مذاكرة الكيمياء العضوية.\nاستمري بهذا الشغف والإتقان.. فخورون بيكي جداً وواثقين إنك هتكوني أشطر وأحلى دكتورة كيمياء في الدنيا! 💍✨');
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-bold border border-pink-200 transition-colors"
+                      >
+                        🌟 تشجيع وفخر بتفوق اليوم
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEmailSubject('☕ تنبيه استراحة ورواقان من المنظومة — Shery\'s World');
+                          setEmailHeadline('توصية نظام المتابعة الأكاديمية 🌸');
+                          setEmailMessage('لقد بذلتِ مجهوداً رائعاً وتركيزاً عالياً في المذاكرة اليوم.\nتنصحكِ المنظومة بأخذ قسط من الراحة وشرب مشروبك المفضل، واستعادة طاقتك برواقان قبل استكمال الجلسة القادمة. عاش يا دكتورة قلبي! 💕');
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-bold border border-purple-200 transition-colors"
+                      >
+                        ☕ استراحة ورواقان
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEmailSubject('💌 رسالة خاصة موجهة من م/ الطارق — Shery\'s World');
+                          setEmailHeadline('رسالة حب ودعم من حبيبك طارق 💍');
+                          setEmailMessage('كل خطوة وكل مسألة وكل صفحة بتذاكريها بتكبري في عيني وبكون أسعد إنسان في الدنيا بيكي.\nأنا في ضهرك وسندك في كل ثانية.. شدي حيلك ومتقلقيش من أي حاجة أبداً يا روحي. بحبك فخري وسندي ❤️');
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold border border-rose-200 transition-colors"
+                      >
+                        💍 رسالة حب خاصة من طارق
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEmailSubject('🧪 إشعار الاستعداد للاختبار القادم — Shery\'s World');
+                          setEmailHeadline('مستوى الاستيعاب الأكاديمي ممتاز 🌟');
+                          setEmailMessage('مؤشرات الأداء تدل على جاهزيتكِ التامة للاختبار القادم.\nراجعي ملخص مساقط نيومان وفيشر وقواعد CIP بهدوء.. وبالتوفيق والدرجات النهائية دائماً يا دكتورة شيرين! 🏆');
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200 transition-colors"
+                      >
+                        🧪 تحفيز للاختبار القادم
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Form inputs */}
+                  <form onSubmit={handleSendCustomEmail} className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          عنوان الإيميل (Subject):
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={emailSubject}
+                          onChange={(e) => setEmailSubject(e.target.value)}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pink-400 font-bold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          عنوان الترحيب في الرسالة (Headline):
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={emailHeadline}
+                          onChange={(e) => setEmailHeadline(e.target.value)}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pink-400 font-bold"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        نص الرسالة التي ستصل لشيرين:
+                      </label>
+                      <textarea
+                        rows={4}
+                        required
+                        value={emailMessage}
+                        onChange={(e) => setEmailMessage(e.target.value)}
+                        placeholder="اكتب الكلام أو التشجيع اللي في بالك هنا..."
+                        className="w-full p-3 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pink-400 leading-relaxed resize-none"
+                      />
+                    </div>
+
+                    <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 text-xs text-slate-500">
+                        <span>المستلم: <strong>{emailConfig.targetEmail}</strong></span>
+                        <span className="text-pink-600 font-bold">• المظهر: إشعار نظام رسمي 🌸</span>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={emailSending}
+                        className={`px-6 py-2.5 rounded-xl font-black text-xs sm:text-sm shadow-md transition-all flex items-center gap-2 ${
+                          emailSending
+                            ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                            : 'bg-gradient-to-r from-pink-600 via-rose-600 to-purple-600 text-white shadow-pink-200 hover:shadow-lg hover:opacity-95'
+                        }`}
+                      >
+                        {emailSending ? (
+                          <>
+                            <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                            <span>جاري إرسال الإيميل... ⏳</span>
+                          </>
+                        ) : (
+                          <>
+                            <Send className="w-3.5 h-3.5" />
+                            <span>إرسال الإشعار لبريد شيرين الآن 🚀</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    {emailSendResult && (
+                      <div className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
+                        emailSendResult.success 
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800' 
+                          : 'bg-rose-50 border-rose-200 text-rose-800'
+                      }`}>
+                        {emailSendResult.success ? <Check className="w-4 h-4 text-emerald-600" /> : <AlertCircle className="w-4 h-4 text-rose-600" />}
+                        <span>{emailSendResult.message}</span>
+                      </div>
+                    )}
+                  </form>
+                </div>
+
+                {/* Live Email Mockup Preview */}
+                {emailPreviewOpen && (
+                  <div className="p-4 sm:p-5 rounded-2xl bg-slate-100 border border-slate-200 space-y-3">
+                    <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                      <Eye className="w-3.5 h-3.5 text-purple-600" />
+                      <span>معاينة الإيميل كما سيصل في Gmail لشيرين:</span>
+                    </span>
+                    <div className="rounded-2xl border border-slate-200 overflow-hidden shadow-sm max-w-xl mx-auto bg-white">
+                      <iframe
+                        title="معاينة الإيميل"
+                        srcDoc={buildSystemEmailHtml({
+                          title: emailSubject,
+                          headline: emailHeadline,
+                          messageHtml: emailMessage.replace(/\n/g, '<br>'),
+                          badge: 'إشعار صادر عن منظومة المتابعة الأكاديمية'
+                        })}
+                        className="w-full h-96 border-0"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Sent Emails History */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-3">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <h5 className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                      <History className="w-3.5 h-3.5 text-pink-600" />
+                      <span>سجل الإيميلات والإشعارات المرسلة ({sentLogs.length}):</span>
+                    </h5>
+                    <button
+                      type="button"
+                      onClick={() => setSentLogs(getSentEmailLogs())}
+                      className="text-[11px] text-pink-600 hover:text-pink-700 font-bold flex items-center gap-1"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      <span>تحديث السجل</span>
+                    </button>
+                  </div>
+
+                  {sentLogs.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-slate-400">
+                      لم يتم إرسال أي إيميلات بعد. ستظهر هنا الإيميلات التلقائية والمخصصة فور إرسالها! 🌸
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 max-h-60 overflow-y-auto">
+                      {sentLogs.map((log) => (
+                        <div key={log.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-2">
+                              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                log.type === 'auto_exam_report'
+                                  ? 'bg-purple-100 text-purple-800'
+                                  : 'bg-pink-100 text-pink-800'
+                              }`}>
+                                {log.type === 'auto_exam_report' ? 'تقرير امتحان تلقائي 🏆' : 'رسالة مخصصة 💌'}
+                              </span>
+                              <span className="font-bold text-slate-800 line-clamp-1">{log.subject}</span>
+                            </div>
+                            <span className="text-[10px] text-slate-400">{log.recipient} • {log.dateStr} {log.timeStr}</span>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                            log.success ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                          }`}>
+                            {log.success ? '✓ تم الإرسال' : 'لم يكتمل'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
               </div>
             )}

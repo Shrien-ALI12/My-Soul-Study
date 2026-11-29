@@ -75,7 +75,7 @@ export default function LoveGateModal({ isOpen, onUnlock }) {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-lg animate-fadeIn">
-      <div className="relative w-full max-w-md bg-white rounded-3xl p-6 sm:p-8 border-2 border-pink-300 shadow-2xl text-center space-y-5">
+      <div role="dialog" aria-modal="true" aria-label="بوابة عالم شيري" className="relative w-full max-w-md bg-white rounded-3xl p-6 sm:p-8 border-2 border-pink-300 shadow-2xl text-center space-y-5">
         
         {/* Heart Avatar */}
         <div className="relative w-24 h-24 mx-auto">

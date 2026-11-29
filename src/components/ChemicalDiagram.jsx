@@ -21,25 +21,25 @@ export default function ChemicalDiagram({ type, caption, showDetails = true }) {
               <span className="text-xs font-black text-slate-700 mb-1">(R)-Lactic acid</span>
               <svg viewBox="0 0 200 200" className="w-40 h-40">
                 {/* Cross lines */}
-                <line x1="100" y1="40" x2="100" y2="160" stroke="#475569" strokeWidth="3" strokeLinecap="round" />
-                <line x1="40" y1="100" x2="160" y2="100" stroke="#475569" strokeWidth="3" strokeLinecap="round" />
+                <line x1="100" y1="40" x2="100" y2="160" stroke="var(--diagram-ink)" strokeWidth="3" strokeLinecap="round" />
+                <line x1="40" y1="100" x2="160" y2="100" stroke="var(--diagram-ink)" strokeWidth="3" strokeLinecap="round" />
                 {/* Central C */}
                 <circle cx="100" cy="100" r="5" fill="#ec4899" />
                 {/* Top: COOH (Priority 2) */}
                 <text x="100" y="30" textAnchor="middle" className="text-xs font-bold fill-slate-800 font-mono">COOH</text>
-                <circle cx="100" cy="12" r="9" fill="#3b82f6" />
+                <circle cx="100" cy="12" r="9" fill="#1d4ed8" />
                 <text x="100" y="16" textAnchor="middle" className="text-[10px] font-bold fill-white">2</text>
                 {/* Bottom: CH3 (Priority 3) */}
                 <text x="100" y="180" textAnchor="middle" className="text-xs font-bold fill-slate-800 font-mono">CH₃</text>
-                <circle cx="100" cy="195" r="9" fill="#10b981" />
+                <circle cx="100" cy="195" r="9" fill="#047857" />
                 <text x="100" y="199" textAnchor="middle" className="text-[10px] font-bold fill-white">3</text>
                 {/* Left: H (Priority 4 - on horizontal!) */}
                 <text x="25" y="104" textAnchor="middle" className="text-xs font-bold fill-slate-800 font-mono">H</text>
-                <circle cx="12" cy="100" r="9" fill="#f43f5e" />
+                <circle cx="12" cy="100" r="9" fill="#be123c" />
                 <text x="12" y="104" textAnchor="middle" className="text-[10px] font-bold fill-white">4</text>
                 {/* Right: OH (Priority 1) */}
                 <text x="175" y="104" textAnchor="middle" className="text-xs font-bold fill-slate-800 font-mono">OH</text>
-                <circle cx="190" cy="100" r="9" fill="#eab308" />
+                <circle cx="190" cy="100" r="9" fill="#a16207" />
                 <text x="190" y="104" textAnchor="middle" className="text-[10px] font-bold fill-white">1</text>
                 {/* Arc showing 1 -> 2 -> 3 counter-clockwise, inverted by H horizontal -> R */}
                 <path d="M 160 85 A 60 60 0 0 0 100 45" fill="none" stroke="#ec4899" strokeWidth="2" strokeDasharray="3,3" markerEnd="url(#arrow)" />
@@ -54,25 +54,25 @@ export default function ChemicalDiagram({ type, caption, showDetails = true }) {
               <span className="text-xs font-black text-slate-700 mb-1">(S)-Lactic acid</span>
               <svg viewBox="0 0 200 200" className="w-40 h-40">
                 {/* Cross lines */}
-                <line x1="100" y1="40" x2="100" y2="160" stroke="#475569" strokeWidth="3" strokeLinecap="round" />
-                <line x1="40" y1="100" x2="160" y2="100" stroke="#475569" strokeWidth="3" strokeLinecap="round" />
+                <line x1="100" y1="40" x2="100" y2="160" stroke="var(--diagram-ink)" strokeWidth="3" strokeLinecap="round" />
+                <line x1="40" y1="100" x2="160" y2="100" stroke="var(--diagram-ink)" strokeWidth="3" strokeLinecap="round" />
                 {/* Central C */}
                 <circle cx="100" cy="100" r="5" fill="#ec4899" />
                 {/* Top: COOH (Priority 2) */}
                 <text x="100" y="30" textAnchor="middle" className="text-xs font-bold fill-slate-800 font-mono">COOH</text>
-                <circle cx="100" cy="12" r="9" fill="#3b82f6" />
+                <circle cx="100" cy="12" r="9" fill="#1d4ed8" />
                 <text x="100" y="16" textAnchor="middle" className="text-[10px] font-bold fill-white">2</text>
                 {/* Bottom: CH3 (Priority 3) */}
                 <text x="100" y="180" textAnchor="middle" className="text-xs font-bold fill-slate-800 font-mono">CH₃</text>
-                <circle cx="100" cy="195" r="9" fill="#10b981" />
+                <circle cx="100" cy="195" r="9" fill="#047857" />
                 <text x="100" y="199" textAnchor="middle" className="text-[10px] font-bold fill-white">3</text>
                 {/* Left: OH (Priority 1) */}
                 <text x="25" y="104" textAnchor="middle" className="text-xs font-bold fill-slate-800 font-mono">OH</text>
-                <circle cx="12" cy="100" r="9" fill="#eab308" />
+                <circle cx="12" cy="100" r="9" fill="#a16207" />
                 <text x="12" y="104" textAnchor="middle" className="text-[10px] font-bold fill-white">1</text>
                 {/* Right: H (Priority 4) */}
                 <text x="175" y="104" textAnchor="middle" className="text-xs font-bold fill-slate-800 font-mono">H</text>
-                <circle cx="190" cy="100" r="9" fill="#f43f5e" />
+                <circle cx="190" cy="100" r="9" fill="#be123c" />
                 <text x="190" y="104" textAnchor="middle" className="text-[10px] font-bold fill-white">4</text>
               </svg>
               <div className="text-[11px] text-center text-slate-600 mt-1 leading-snug">
@@ -98,11 +98,11 @@ export default function ChemicalDiagram({ type, caption, showDetails = true }) {
               <text x="140" y="105" textAnchor="middle" className="text-sm font-bold fill-slate-800 font-mono">C*</text>
               
               {/* Top in-plane bond (solid line) */}
-              <line x1="140" y1="90" x2="140" y2="35" stroke="#334155" strokeWidth="3" />
+              <line x1="140" y1="90" x2="140" y2="35" stroke="var(--diagram-ink)" strokeWidth="3" />
               <text x="140" y="25" textAnchor="middle" className="text-xs font-bold fill-slate-700 font-mono">A (في مستوى الصفحة)</text>
 
               {/* Left in-plane bond (solid line) */}
-              <line x1="130" y1="105" x2="65" y2="135" stroke="#334155" strokeWidth="3" />
+              <line x1="130" y1="105" x2="65" y2="135" stroke="var(--diagram-ink)" strokeWidth="3" />
               <text x="45" y="145" textAnchor="middle" className="text-xs font-bold fill-slate-700 font-mono">B (في مستوى الصفحة)</text>
 
               {/* Wedge bond coming forward (solid triangle) */}
@@ -110,7 +110,7 @@ export default function ChemicalDiagram({ type, caption, showDetails = true }) {
               <text x="220" y="155" textAnchor="middle" className="text-xs font-bold fill-pink-600 font-mono">C (بارز نحوك ▾)</text>
 
               {/* Dash bond going backward (hatched lines) */}
-              <line x1="148" y1="98" x2="195" y2="70" stroke="#64748b" strokeWidth="3" strokeDasharray="4,4" />
+              <line x1="148" y1="98" x2="195" y2="70" stroke="var(--diagram-muted)" strokeWidth="3" strokeDasharray="4,4" />
               <text x="215" y="70" textAnchor="middle" className="text-xs font-bold fill-slate-500 font-mono">D (للداخل بعيداً ◂)</text>
             </svg>
           </div>
@@ -134,15 +134,15 @@ export default function ChemicalDiagram({ type, caption, showDetails = true }) {
               <span className="text-xs font-bold text-emerald-700 mb-1">Staggered (متباعد - أكثر استقراراً)</span>
               <svg viewBox="0 0 180 180" className="w-36 h-36">
                 {/* Back Carbon circle */}
-                <circle cx="90" cy="90" r="45" fill="none" stroke="#94a3b8" strokeWidth="3" />
+                <circle cx="90" cy="90" r="45" fill="none" stroke="var(--diagram-muted)" strokeWidth="3" />
                 {/* Back carbon bonds (extending outside circle) */}
-                <line x1="90" y1="45" x2="90" y2="15" stroke="#94a3b8" strokeWidth="3" />
+                <line x1="90" y1="45" x2="90" y2="15" stroke="var(--diagram-muted)" strokeWidth="3" />
                 <text x="90" y="10" textAnchor="middle" className="text-[11px] font-bold fill-slate-500">H</text>
 
-                <line x1="129" y1="112" x2="155" y2="128" stroke="#94a3b8" strokeWidth="3" />
+                <line x1="129" y1="112" x2="155" y2="128" stroke="var(--diagram-muted)" strokeWidth="3" />
                 <text x="165" y="135" textAnchor="middle" className="text-[11px] font-bold fill-slate-500">H</text>
 
-                <line x1="51" y1="112" x2="25" y2="128" stroke="#94a3b8" strokeWidth="3" />
+                <line x1="51" y1="112" x2="25" y2="128" stroke="var(--diagram-muted)" strokeWidth="3" />
                 <text x="15" y="135" textAnchor="middle" className="text-[11px] font-bold fill-slate-500">H</text>
 
                 {/* Front carbon Y-bonds (meeting at center) */}
@@ -163,20 +163,20 @@ export default function ChemicalDiagram({ type, caption, showDetails = true }) {
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col items-center">
               <span className="text-xs font-bold text-rose-700 mb-1">Eclipsed (مقيد - أعلى طاقة)</span>
               <svg viewBox="0 0 180 180" className="w-36 h-36">
-                <circle cx="90" cy="90" r="45" fill="none" stroke="#94a3b8" strokeWidth="3" />
+                <circle cx="90" cy="90" r="45" fill="none" stroke="var(--diagram-muted)" strokeWidth="3" />
                 
                 {/* Back carbon bonds (slightly offset) */}
-                <line x1="95" y1="45" x2="95" y2="15" stroke="#94a3b8" strokeWidth="3" />
+                <line x1="95" y1="45" x2="95" y2="15" stroke="var(--diagram-muted)" strokeWidth="3" />
                 <text x="100" y="10" textAnchor="middle" className="text-[11px] font-bold fill-slate-400">H</text>
 
-                <line x1="130" y1="108" x2="156" y2="124" stroke="#94a3b8" strokeWidth="3" />
+                <line x1="130" y1="108" x2="156" y2="124" stroke="var(--diagram-muted)" strokeWidth="3" />
                 <text x="165" y="135" textAnchor="middle" className="text-[11px] font-bold fill-slate-400">H</text>
 
-                <line x1="50" y1="108" x2="24" y2="124" stroke="#94a3b8" strokeWidth="3" />
+                <line x1="50" y1="108" x2="24" y2="124" stroke="var(--diagram-muted)" strokeWidth="3" />
                 <text x="15" y="135" textAnchor="middle" className="text-[11px] font-bold fill-slate-400">H</text>
 
                 {/* Front carbon bonds right next to them */}
-                <circle cx="90" cy="90" r="4" fill="#f43f5e" />
+                <circle cx="90" cy="90" r="4" fill="#be123c" />
                 <line x1="90" y1="90" x2="90" y2="20" stroke="#f43f5e" strokeWidth="3" />
                 <text x="80" y="12" textAnchor="middle" className="text-[11px] font-bold fill-rose-600">H</text>
 
@@ -205,9 +205,9 @@ export default function ChemicalDiagram({ type, caption, showDetails = true }) {
             <div className="p-2.5 rounded-xl bg-pink-50/50 border border-pink-100 flex flex-col items-center">
               <span className="text-[11px] font-bold text-slate-700 mb-1">(2R, 3R)-(+) نشط ضوئياً</span>
               <svg viewBox="0 0 120 160" className="w-28 h-36">
-                <line x1="60" y1="20" x2="60" y2="140" stroke="#475569" strokeWidth="2.5" />
-                <line x1="25" y1="60" x2="95" y2="60" stroke="#475569" strokeWidth="2.5" />
-                <line x1="25" y1="100" x2="95" y2="100" stroke="#475569" strokeWidth="2.5" />
+                <line x1="60" y1="20" x2="60" y2="140" stroke="var(--diagram-ink)" strokeWidth="2.5" />
+                <line x1="25" y1="60" x2="95" y2="60" stroke="var(--diagram-ink)" strokeWidth="2.5" />
+                <line x1="25" y1="100" x2="95" y2="100" stroke="var(--diagram-ink)" strokeWidth="2.5" />
                 <text x="60" y="15" textAnchor="middle" className="text-[10px] font-bold fill-slate-800">COOH</text>
                 <text x="60" y="152" textAnchor="middle" className="text-[10px] font-bold fill-slate-800">COOH</text>
                 <text x="15" y="64" textAnchor="middle" className="text-[10px] font-bold fill-slate-700">H</text>
@@ -222,9 +222,9 @@ export default function ChemicalDiagram({ type, caption, showDetails = true }) {
             <div className="p-2.5 rounded-xl bg-pink-50/50 border border-pink-100 flex flex-col items-center">
               <span className="text-[11px] font-bold text-slate-700 mb-1">(2S, 3S)-(-) نشط ضوئياً</span>
               <svg viewBox="0 0 120 160" className="w-28 h-36">
-                <line x1="60" y1="20" x2="60" y2="140" stroke="#475569" strokeWidth="2.5" />
-                <line x1="25" y1="60" x2="95" y2="60" stroke="#475569" strokeWidth="2.5" />
-                <line x1="25" y1="100" x2="95" y2="100" stroke="#475569" strokeWidth="2.5" />
+                <line x1="60" y1="20" x2="60" y2="140" stroke="var(--diagram-ink)" strokeWidth="2.5" />
+                <line x1="25" y1="60" x2="95" y2="60" stroke="var(--diagram-ink)" strokeWidth="2.5" />
+                <line x1="25" y1="100" x2="95" y2="100" stroke="var(--diagram-ink)" strokeWidth="2.5" />
                 <text x="60" y="15" textAnchor="middle" className="text-[10px] font-bold fill-slate-800">COOH</text>
                 <text x="60" y="152" textAnchor="middle" className="text-[10px] font-bold fill-slate-800">COOH</text>
                 <text x="15" y="64" textAnchor="middle" className="text-[10px] font-bold fill-pink-600">OH</text>
@@ -239,9 +239,9 @@ export default function ChemicalDiagram({ type, caption, showDetails = true }) {
             <div className="p-2.5 rounded-xl bg-purple-50/70 border-2 border-dashed border-purple-300 flex flex-col items-center">
               <span className="text-[11px] font-black text-purple-800 mb-1">Meso (غير نشط ضوئياً 🛑)</span>
               <svg viewBox="0 0 120 160" className="w-28 h-36">
-                <line x1="60" y1="20" x2="60" y2="140" stroke="#475569" strokeWidth="2.5" />
-                <line x1="25" y1="60" x2="95" y2="60" stroke="#475569" strokeWidth="2.5" />
-                <line x1="25" y1="100" x2="95" y2="100" stroke="#475569" strokeWidth="2.5" />
+                <line x1="60" y1="20" x2="60" y2="140" stroke="var(--diagram-ink)" strokeWidth="2.5" />
+                <line x1="25" y1="60" x2="95" y2="60" stroke="var(--diagram-ink)" strokeWidth="2.5" />
+                <line x1="25" y1="100" x2="95" y2="100" stroke="var(--diagram-ink)" strokeWidth="2.5" />
                 {/* Internal plane of symmetry */}
                 <line x1="10" y1="80" x2="110" y2="80" stroke="#a855f7" strokeWidth="2" strokeDasharray="3,3" />
                 <text x="60" y="15" textAnchor="middle" className="text-[10px] font-bold fill-slate-800">COOH</text>
@@ -306,17 +306,17 @@ export default function ChemicalDiagram({ type, caption, showDetails = true }) {
             <div className="p-3 rounded-xl bg-pink-50/60 border border-pink-200 text-center">
               <span className="text-xs font-black text-pink-700 block mb-1">(Z)-Isomer (Zusammen = معاً)</span>
               <svg viewBox="0 0 160 100" className="w-36 h-24 mx-auto">
-                <line x1="60" y1="50" x2="100" y2="50" stroke="#334155" strokeWidth="5" />
-                <line x1="60" y1="44" x2="100" y2="44" stroke="#334155" strokeWidth="3" />
+                <line x1="60" y1="50" x2="100" y2="50" stroke="var(--diagram-ink)" strokeWidth="5" />
+                <line x1="60" y1="44" x2="100" y2="44" stroke="var(--diagram-ink)" strokeWidth="3" />
                 {/* Left C branches */}
                 <line x1="60" y1="50" x2="30" y2="25" stroke="#ec4899" strokeWidth="3" />
                 <text x="20" y="25" textAnchor="middle" className="text-xs font-bold fill-pink-600">Br (1)</text>
-                <line x1="60" y1="50" x2="30" y2="75" stroke="#94a3b8" strokeWidth="2.5" />
+                <line x1="60" y1="50" x2="30" y2="75" stroke="var(--diagram-muted)" strokeWidth="2.5" />
                 <text x="20" y="80" textAnchor="middle" className="text-xs font-bold fill-slate-400">H (2)</text>
                 {/* Right C branches */}
                 <line x1="100" y1="50" x2="130" y2="25" stroke="#ec4899" strokeWidth="3" />
                 <text x="140" y="25" textAnchor="middle" className="text-xs font-bold fill-pink-600">Cl (1)</text>
-                <line x1="100" y1="50" x2="130" y2="75" stroke="#94a3b8" strokeWidth="2.5" />
+                <line x1="100" y1="50" x2="130" y2="75" stroke="var(--diagram-muted)" strokeWidth="2.5" />
                 <text x="140" y="80" textAnchor="middle" className="text-xs font-bold fill-slate-400">CH₃ (2)</text>
               </svg>
               <span className="text-[10px] text-pink-700 font-bold block mt-1">المجموعتان الأعلى أولوية (1, 1) في نفس الجانب!</span>
@@ -325,15 +325,15 @@ export default function ChemicalDiagram({ type, caption, showDetails = true }) {
             <div className="p-3 rounded-xl bg-purple-50/60 border border-purple-200 text-center">
               <span className="text-xs font-black text-purple-700 block mb-1">(E)-Isomer (Entgegen = متعاكسان)</span>
               <svg viewBox="0 0 160 100" className="w-36 h-24 mx-auto">
-                <line x1="60" y1="50" x2="100" y2="50" stroke="#334155" strokeWidth="5" />
-                <line x1="60" y1="44" x2="100" y2="44" stroke="#334155" strokeWidth="3" />
+                <line x1="60" y1="50" x2="100" y2="50" stroke="var(--diagram-ink)" strokeWidth="5" />
+                <line x1="60" y1="44" x2="100" y2="44" stroke="var(--diagram-ink)" strokeWidth="3" />
                 {/* Left C branches */}
                 <line x1="60" y1="50" x2="30" y2="25" stroke="#a855f7" strokeWidth="3" />
                 <text x="20" y="25" textAnchor="middle" className="text-xs font-bold fill-purple-600">Br (1)</text>
-                <line x1="60" y1="50" x2="30" y2="75" stroke="#94a3b8" strokeWidth="2.5" />
+                <line x1="60" y1="50" x2="30" y2="75" stroke="var(--diagram-muted)" strokeWidth="2.5" />
                 <text x="20" y="80" textAnchor="middle" className="text-xs font-bold fill-slate-400">H (2)</text>
                 {/* Right C branches */}
-                <line x1="100" y1="50" x2="130" y2="25" stroke="#94a3b8" strokeWidth="2.5" />
+                <line x1="100" y1="50" x2="130" y2="25" stroke="var(--diagram-muted)" strokeWidth="2.5" />
                 <text x="140" y="25" textAnchor="middle" className="text-xs font-bold fill-slate-400">CH₃ (2)</text>
                 <line x1="100" y1="50" x2="130" y2="75" stroke="#a855f7" strokeWidth="3" />
                 <text x="140" y="80" textAnchor="middle" className="text-xs font-bold fill-purple-600">Cl (1)</text>
