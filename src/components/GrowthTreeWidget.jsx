@@ -1,7 +1,7 @@
 import React from 'react';
-import { Sparkles, Heart, Award, Sprout, Flower2, TreeDeciduous, BookOpen } from 'lucide-react';
+import { Sparkles, Heart, Award, Sprout, Flower2, TreeDeciduous, BookOpen, Clock } from 'lucide-react';
 
-export default function GrowthTreeWidget({ points, notesCount = 0 }) {
+export default function GrowthTreeWidget({ points, notesCount = 0, timeUntilReset }) {
   // Determine Growth Level based on points earned
   // Level 1: 0 - 200 points
   // Level 2: 201 - 600 points
@@ -84,8 +84,14 @@ export default function GrowthTreeWidget({ points, notesCount = 0 }) {
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 font-medium pt-1">
             <span className="flex items-center gap-1">
               <Heart className="w-3 h-3 text-pink-500 fill-pink-500" />
-              <span>{points} نقطة حب مجمعة</span>
+              <span>{points} نقطة حب (دورة 8 ساعات)</span>
             </span>
+            {timeUntilReset && (
+              <span className="flex items-center gap-1 text-rose-500 font-semibold" title="تتصفر النقاط تلقائياً كل 8 ساعات لتحدي مذاكرة جديد">
+                <Clock className="w-3 h-3 text-rose-400" />
+                <span>إعادة التصفير بعد: {timeUntilReset}</span>
+              </span>
+            )}
             <span className="flex items-center gap-1">
               <BookOpen className="w-3 h-3 text-pink-500" />
               <span>{notesCount} ملاحظة في الكشكول</span>
