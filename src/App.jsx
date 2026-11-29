@@ -15,6 +15,7 @@ import WelcomeLetterModal from './components/WelcomeLetterModal.jsx';
 import GrowthTreeWidget from './components/GrowthTreeWidget.jsx';
 import MasterScheduleModal from './components/MasterScheduleModal.jsx';
 import ContactTarekModal from './components/ContactTarekModal.jsx';
+import LoveGateModal from './components/LoveGateModal.jsx';
 import { INITIAL_COURSES } from './data/coursesData.js';
 import { INITIAL_REWARDS } from './data/rewardsData.js';
 import { LOVE_MESSAGES } from './data/loveMessagesData.js';
@@ -144,6 +145,10 @@ export default function App() {
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isContactOpen, setIsContactOpen] = useState(false);
+  const [isGateOpen, setIsGateOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return !sessionStorage.getItem('shery_study_gate_unlocked');
+  });
   const [loveMessageIndex, setLoveMessageIndex] = useState(() => {
     return Math.floor(Math.random() * LOVE_MESSAGES.length);
   });
@@ -155,7 +160,7 @@ export default function App() {
   const [activeLecture, setActiveLecture] = useState(null);
 
   // Keep touch scrolling inside the active dialog or floating conversation.
-  const hasOverlay = isHugOpen || isEntertainmentOpen || isRewardsOpen ||
+  const hasOverlay = isGateOpen || isHugOpen || isEntertainmentOpen || isRewardsOpen ||
     isNotebookOpen || isVoiceNotesOpen || isFocusTimerOpen || isWelcomeLetterOpen || isScheduleOpen || isAdminOpen || isContactOpen ||
     (isChatbotOpen && !isSplitView);
 
@@ -738,6 +743,15 @@ export default function App() {
       <ContactTarekModal
         isOpen={isContactOpen}
         onClose={() => setIsContactOpen(false)}
+      />
+
+      <LoveGateModal
+        isOpen={isGateOpen}
+        onUnlock={() => {
+          sessionStorage.setItem('shery_study_gate_unlocked', 'true');
+          setIsGateOpen(false);
+          initSessionTracker();
+        }}
       />
 
     </div>

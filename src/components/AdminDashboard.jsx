@@ -1273,43 +1273,76 @@ export default function AdminDashboard({
                         لم يتم تسجيل أي جلسات تصفح بعد. أول ما شيري تفتح الموقع هيتسجل هنا فوراً! 🌸
                       </div>
                     ) : (
-                      <div className="space-y-2.5 max-h-[50vh] overflow-y-auto pr-1">
-                        {sessionsList.map((sess, idx) => (
-                          <div
-                            key={sess.id || idx}
-                            className={`p-3.5 sm:p-4 rounded-2xl border transition-all ${
-                              sess.isActive
-                                ? 'bg-emerald-50/70 border-emerald-300 ring-2 ring-emerald-200'
-                                : 'bg-white border-slate-200'
-                            }`}
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                              <span className="flex items-center gap-2 text-xs font-black text-slate-800">
-                                <span className={`w-2.5 h-2.5 rounded-full ${sess.isActive ? 'bg-emerald-500 animate-ping' : 'bg-slate-400'}`}></span>
-                                <span>جلسة رقم #{sessionsList.length - idx}</span>
-                                {sess.isActive && (
-                                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                                    شيري فاتحة الموقع حالياً 🟢
-                                  </span>
-                                )}
-                              </span>
-                              <span className="text-xs font-mono font-bold text-pink-700 bg-pink-50 px-2.5 py-1 rounded-lg border border-pink-100">
-                                مدة الجلسة: {sess.durationFormatted}
-                              </span>
-                            </div>
+                      <div className="space-y-3 max-h-[55vh] overflow-y-auto pr-1">
+                        {sessionsList.map((sess, idx) => {
+                          const isTarek = sess.visitorRole === 'tarek' || sess.visitorColor === 'red';
+                          return (
+                            <div
+                              key={sess.id || idx}
+                              className={`p-4 rounded-2xl border transition-all space-y-3 ${
+                                isTarek
+                                  ? 'bg-rose-50/70 border-rose-300 ring-2 ring-rose-200'
+                                  : 'bg-emerald-50/70 border-emerald-300 ring-2 ring-emerald-200'
+                              }`}
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {isTarek ? (
+                                    <span className="px-3 py-1 rounded-full bg-rose-600 text-white font-black text-xs shadow-xs flex items-center gap-1.5">
+                                      <span>🔴</span>
+                                      <span>زيارة الباشمهندس طارق (شوشي)</span>
+                                    </span>
+                                  ) : (
+                                    <span className="px-3 py-1 rounded-full bg-emerald-600 text-white font-black text-xs shadow-xs flex items-center gap-1.5">
+                                      <span>🟢</span>
+                                      <span>زيارة دكتورة شيرين (توتي)</span>
+                                    </span>
+                                  )}
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600">
-                              <div className="bg-slate-50/80 p-2.5 rounded-xl border border-slate-100">
-                                <span className="font-bold text-slate-700 block mb-0.5">🕒 وقت فتح الموقع:</span>
-                                <span>{sess.openTimeFormatted}</span>
+                                  <span className="text-xs font-bold text-slate-500">
+                                    جلسة #{sessionsList.length - idx}
+                                  </span>
+
+                                  {sess.isActive && (
+                                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold animate-pulse">
+                                      نشطة الآن 🟢
+                                    </span>
+                                  )}
+                                </div>
+
+                                <span className="text-xs font-mono font-bold text-slate-700 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs">
+                                  المدة: {sess.durationFormatted}
+                                </span>
                               </div>
-                              <div className="bg-slate-50/80 p-2.5 rounded-xl border border-slate-100">
-                                <span className="font-bold text-slate-700 block mb-0.5">🚪 وقت الخروج / آخر تفاعل:</span>
-                                <span>{sess.isActive ? 'مستمرة في التصفح...' : sess.closeTimeFormatted}</span>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                                <div className="bg-white/90 p-2.5 rounded-xl border border-slate-200 space-y-1">
+                                  <span className="font-bold text-slate-700 block">📱 نوع الجهاز والمتصفح:</span>
+                                  <span className="font-semibold text-pink-700 block">{sess.deviceType || 'موبايل / كمبيوتر'}</span>
+                                  <span className="text-[11px] text-slate-500 font-mono block">{sess.deviceDetails || 'تفاصيل الجهاز غير مسجلة'}</span>
+                                </div>
+
+                                <div className="bg-white/90 p-2.5 rounded-xl border border-slate-200 space-y-1">
+                                  <span className="font-bold text-slate-700 block">🌐 عنوان الـ IP والموقع الجغرافي:</span>
+                                  <span className="font-mono font-bold text-slate-800 block">IP: {sess.ip || 'غير معروف'}</span>
+                                  <span className="text-[11px] text-slate-600 font-medium block">📍 {sess.location || 'مصر'}</span>
+                                </div>
                               </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600 pt-0.5">
+                                <div className="bg-white/70 p-2 rounded-xl border border-slate-150">
+                                  <span className="font-bold text-slate-700">🕒 وقت فتح الموقع: </span>
+                                  <span>{sess.openTimeFormatted}</span>
+                                </div>
+                                <div className="bg-white/70 p-2 rounded-xl border border-slate-150">
+                                  <span className="font-bold text-slate-700">🚪 وقت الخروج / آخر نشاط: </span>
+                                  <span>{sess.isActive ? 'مستمرة في التصفح...' : sess.closeTimeFormatted}</span>
+                                </div>
+                              </div>
+
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -1358,13 +1391,30 @@ export default function AdminDashboard({
                             className="p-4 rounded-2xl bg-white border border-pink-100 shadow-2xs space-y-2.5"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-pink-50 pb-2 text-xs">
-                              <span className="font-black text-pink-700 flex items-center gap-1.5">
-                                <MessageSquare className="w-3.5 h-3.5" />
-                                <span>سؤال #{chatLogList.length - idx}</span>
-                              </span>
-                              <span className="text-[11px] font-mono text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">
-                                {entry.dateFormatted}
-                              </span>
+                              <div className="flex items-center gap-2">
+                                {entry.visitorRole === 'tarek' ? (
+                                  <span className="px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-bold text-[10px] shadow-2xs">
+                                    🔴 طارق (شوشي)
+                                  </span>
+                                ) : (
+                                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white font-bold text-[10px] shadow-2xs">
+                                    🟢 شيرين (توتي)
+                                  </span>
+                                )}
+                                <span className="font-bold text-slate-700">
+                                  سؤال #{chatLogList.length - idx}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                {entry.deviceType && (
+                                  <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
+                                    {entry.deviceType}
+                                  </span>
+                                )}
+                                <span className="text-[11px] font-mono text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">
+                                  {entry.dateFormatted}
+                                </span>
+                              </div>
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2 text-[11px]">
