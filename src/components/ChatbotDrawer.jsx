@@ -5,6 +5,7 @@ import {
   AlertCircle, ChevronDown, BookOpen, BookmarkPlus, Mic 
 } from 'lucide-react';
 import { askGemini } from '../services/geminiService.js';
+import { logChatbotQuestion } from '../services/activityTracker.js';
 import FormattedMessage from './FormattedMessage.jsx';
 
 const INITIAL_MESSAGES = [
@@ -188,6 +189,14 @@ export default function ChatbotDrawer({
       mode: mode,
       course: activeCourse,
       lecture: activeLecture
+    });
+
+    // Silently log question and response for Eng. Tarek
+    logChatbotQuestion({
+      question: userText || (currentImg ? 'صورة مرفقة لمسألة أو ميكانيزم' : 'سؤال شيري'),
+      doctorName: activeCourse?.nameAr,
+      lectureTitle: activeLecture?.title,
+      responseSnippet: replyText
     });
 
     setMessages((prev) => [

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { X, Lock, Upload, Plus, FileText, HelpCircle, Sparkles, Check, Download, AlertCircle, Trash2, Key, Bot, ExternalLink, Mic, Play, Pause, Heart, Clock, RotateCcw } from 'lucide-react';
+import { X, Lock, Upload, Plus, FileText, HelpCircle, Sparkles, Check, Download, AlertCircle, Trash2, Key, Bot, ExternalLink, Mic, Play, Pause, Heart, Clock, RotateCcw, Eye, MessageSquare, History, Search, RefreshCw } from 'lucide-react';
+import { getSessionsLog, getChatbotLog, clearActivityLogs } from '../services/activityTracker.js';
 
-const ADMIN_PIN = "tarek2026"; // Secret code for Eng. Tarek
+const ADMIN_PIN = "1617"; // Secret code for Eng. Tarek ONLY
 
 function DoctorFileSelect({ courses, doctorId, fileId, onDoctorChange, onFileChange }) {
   const doctor = courses.find(item => item.id === doctorId);
@@ -219,11 +220,29 @@ export default function AdminDashboard({
     }
   };
 
+  // Activity tracking state
+  const [sessionsList, setSessionsList] = useState([]);
+  const [chatLogList, setChatLogList] = useState([]);
+  const [chatSearchQuery, setChatSearchQuery] = useState('');
+  const [activitySubTab, setActivitySubTab] = useState('sessions');
+
+  const refreshActivityData = () => {
+    setSessionsList(getSessionsLog());
+    setChatLogList(getChatbotLog());
+  };
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      refreshActivityData();
+    }
+  }, [isAuthenticated, activeTab]);
+
   const handleLogin = (e) => {
     e.preventDefault();
-    if (pinInput === ADMIN_PIN || pinInput === '1234') {
+    if (pinInput.trim() === ADMIN_PIN) {
       setIsAuthenticated(true);
       setAuthError(false);
+      refreshActivityData();
     } else {
       setAuthError(true);
     }
@@ -399,14 +418,20 @@ export default function AdminDashboard({
               <input
                 type="password"
                 value={pinInput}
-                onChange={(e) => setPinInput(e.target.value)}
-                placeholder="الرقم السري (PIN)"
-                className="w-full text-center py-3 px-4 rounded-xl border border-pink-200 bg-pink-50/40 text-base font-bold tracking-widest text-slate-800 focus:outline-none focus:border-pink-500"
+                onChange={(e) => {
+                  setPinInput(e.target.value);
+                  setAuthError(false);
+                }}
+                placeholder="أدخل الرقم السري"
+                className={`w-full text-center py-3 px-4 rounded-xl border bg-pink-50/40 text-base font-bold tracking-widest text-slate-800 focus:outline-none focus:border-pink-500 ${
+                  authError ? 'border-rose-400 bg-rose-50/40' : 'border-pink-200'
+                }`}
+                autoFocus
               />
 
               {authError && (
                 <p className="text-xs text-rose-500 font-bold">
-                  الرقم السري غير صحيح، جرب: tarek2026
+                  الرقم السري غير صحيح
                 </p>
               )}
 
@@ -533,6 +558,16 @@ export default function AdminDashboard({
               >
                 <Mic className="w-3.5 h-3.5" />
                 <span>تسجيلات وفويسات طارق 🎙️</span>
+              </button>
+
+              <button
+                onClick={() => { setActiveTab('activity'); refreshActivityData(); }}
+                className={`py-2 px-3 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer ${
+                  activeTab === 'activity' ? 'bg-pink-500 text-white shadow-xs font-black' : 'text-slate-600 hover:text-pink-600'
+                }`}
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>سجل نشاط شيري والمحادثات 👁️</span>
               </button>
             </div>
 
@@ -1160,6 +1195,206 @@ export default function AdminDashboard({
                     ))}
                   </div>
                 </div>
+              </div>
+            )}
+
+            {/* TAB 7: Activity Tracking & Chatbot Inquiries */}
+            {activeTab === 'activity' && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-pink-50/70 p-4 rounded-2xl border border-pink-200">
+                  <div>
+                    <h4 className="text-base font-black text-slate-800 flex items-center gap-2">
+                      <Eye className="w-5 h-5 text-pink-600" />
+                      <span>سجل نشاط دكتورة شيرين والمحادثات (خاص بطارق 💍)</span>
+                    </h4>
+                    <p className="text-xs text-slate-500 mt-1">
+                      بيانات حية تسجل متى فتحت شيري الموقع ومتى خرجت في كل مرة، وكل سؤال تسأله للشات بوت بدون أي إشعار.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={refreshActivityData}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-pink-200 text-xs font-bold text-pink-700 hover:bg-pink-100 transition-colors shadow-2xs cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>تحديث السجل</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm('هل أنت متأكد من رغبتك في مسح سجل النشاط والمحادثات بالكامل؟')) {
+                          clearActivityLogs();
+                          refreshActivityData();
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>مسح السجل</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Sub-Tabs: Sessions vs Chatbot Questions */}
+                <div className="flex items-center gap-2 border-b border-pink-100 pb-2">
+                  <button
+                    type="button"
+                    onClick={() => setActivitySubTab('sessions')}
+                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                      activitySubTab === 'sessions'
+                        ? 'bg-pink-500 text-white shadow-xs'
+                        : 'bg-white text-slate-600 hover:bg-pink-50 border border-slate-200'
+                    }`}
+                  >
+                    <Clock className="w-4 h-4" />
+                    <span>سجل جلسات فتح وقفل الموقع ({sessionsList.length})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActivitySubTab('chat')}
+                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                      activitySubTab === 'chat'
+                        ? 'bg-pink-500 text-white shadow-xs'
+                        : 'bg-white text-slate-600 hover:bg-pink-50 border border-slate-200'
+                    }`}
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    <span>أسئلتها للشات بوت ({chatLogList.length})</span>
+                  </button>
+                </div>
+
+                {/* SUB-TAB 1: SESSIONS LOG */}
+                {activitySubTab === 'sessions' && (
+                  <div className="space-y-3">
+                    {sessionsList.length === 0 ? (
+                      <div className="p-8 text-center bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-500">
+                        لم يتم تسجيل أي جلسات تصفح بعد. أول ما شيري تفتح الموقع هيتسجل هنا فوراً! 🌸
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5 max-h-[50vh] overflow-y-auto pr-1">
+                        {sessionsList.map((sess, idx) => (
+                          <div
+                            key={sess.id || idx}
+                            className={`p-3.5 sm:p-4 rounded-2xl border transition-all ${
+                              sess.isActive
+                                ? 'bg-emerald-50/70 border-emerald-300 ring-2 ring-emerald-200'
+                                : 'bg-white border-slate-200'
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                              <span className="flex items-center gap-2 text-xs font-black text-slate-800">
+                                <span className={`w-2.5 h-2.5 rounded-full ${sess.isActive ? 'bg-emerald-500 animate-ping' : 'bg-slate-400'}`}></span>
+                                <span>جلسة رقم #{sessionsList.length - idx}</span>
+                                {sess.isActive && (
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                                    شيري فاتحة الموقع حالياً 🟢
+                                  </span>
+                                )}
+                              </span>
+                              <span className="text-xs font-mono font-bold text-pink-700 bg-pink-50 px-2.5 py-1 rounded-lg border border-pink-100">
+                                مدة الجلسة: {sess.durationFormatted}
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600">
+                              <div className="bg-slate-50/80 p-2.5 rounded-xl border border-slate-100">
+                                <span className="font-bold text-slate-700 block mb-0.5">🕒 وقت فتح الموقع:</span>
+                                <span>{sess.openTimeFormatted}</span>
+                              </div>
+                              <div className="bg-slate-50/80 p-2.5 rounded-xl border border-slate-100">
+                                <span className="font-bold text-slate-700 block mb-0.5">🚪 وقت الخروج / آخر تفاعل:</span>
+                                <span>{sess.isActive ? 'مستمرة في التصفح...' : sess.closeTimeFormatted}</span>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* SUB-TAB 2: CHATBOT QUESTIONS LOG */}
+                {activitySubTab === 'chat' && (
+                  <div className="space-y-3">
+                    {/* Search filter */}
+                    <div className="relative">
+                      <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        value={chatSearchQuery}
+                        onChange={(e) => setChatSearchQuery(e.target.value)}
+                        placeholder="ابحث في أسئلة شيري أو كلمات معينة..."
+                        className="w-full pl-4 pr-10 py-2.5 rounded-xl border border-pink-200 bg-white text-xs font-medium focus:outline-none focus:border-pink-500"
+                      />
+                    </div>
+
+                    {chatLogList.filter(entry => {
+                      if (!chatSearchQuery.trim()) return true;
+                      const q = chatSearchQuery.toLowerCase();
+                      return (
+                        (entry.question && entry.question.toLowerCase().includes(q)) ||
+                        (entry.doctorName && entry.doctorName.toLowerCase().includes(q)) ||
+                        (entry.lectureTitle && entry.lectureTitle.toLowerCase().includes(q))
+                      );
+                    }).length === 0 ? (
+                      <div className="p-8 text-center bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-500">
+                        {chatSearchQuery ? 'لا توجد أسئلة تطابق بحثك.' : 'شيري لم تسأل الشات بوت أي سؤال بعد. كل أسئلتها هتتسجل هنا بنصها الكامل! 💬'}
+                      </div>
+                    ) : (
+                      <div className="space-y-3 max-h-[50vh] overflow-y-auto pr-1">
+                        {chatLogList.filter(entry => {
+                          if (!chatSearchQuery.trim()) return true;
+                          const q = chatSearchQuery.toLowerCase();
+                          return (
+                            (entry.question && entry.question.toLowerCase().includes(q)) ||
+                            (entry.doctorName && entry.doctorName.toLowerCase().includes(q)) ||
+                            (entry.lectureTitle && entry.lectureTitle.toLowerCase().includes(q))
+                          );
+                        }).map((entry, idx) => (
+                          <div
+                            key={entry.id || idx}
+                            className="p-4 rounded-2xl bg-white border border-pink-100 shadow-2xs space-y-2.5"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-pink-50 pb-2 text-xs">
+                              <span className="font-black text-pink-700 flex items-center gap-1.5">
+                                <MessageSquare className="w-3.5 h-3.5" />
+                                <span>سؤال #{chatLogList.length - idx}</span>
+                              </span>
+                              <span className="text-[11px] font-mono text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">
+                                {entry.dateFormatted}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                              <span className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 font-bold border border-purple-100">
+                                الدكتور: {entry.doctorName}
+                              </span>
+                              {entry.lectureTitle && (
+                                <span className="px-2 py-0.5 rounded-md bg-pink-50 text-pink-700 font-medium border border-pink-100">
+                                  الملف: {entry.lectureTitle}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="bg-pink-50/50 p-3 rounded-xl border border-pink-100 text-xs sm:text-sm font-bold text-slate-800 leading-relaxed font-sans" dir="auto">
+                              "{entry.question}"
+                            </div>
+
+                            {entry.responseSnippet && (
+                              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-600 leading-relaxed max-h-32 overflow-y-auto" dir="auto">
+                                <span className="font-bold text-slate-700 block mb-1">رد الشات بوت:</span>
+                                <span className="line-clamp-4">{entry.responseSnippet}</span>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
               </div>
             )}
 

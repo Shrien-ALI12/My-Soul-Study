@@ -19,6 +19,7 @@ import { INITIAL_COURSES } from './data/coursesData.js';
 import { INITIAL_REWARDS } from './data/rewardsData.js';
 import { LOVE_MESSAGES } from './data/loveMessagesData.js';
 import { mergeDoctorCatalog } from './services/catalogService.js';
+import { initSessionTracker } from './services/activityTracker.js';
 
 const STORAGE_KEY_COURSES = "shery_study_doctors_v2";
 const LEGACY_STORAGE_KEY_COURSES = "shery_study_doctors_v1";
@@ -186,6 +187,12 @@ export default function App() {
       else rootStyle.removeProperty(topProperty);
     };
   }, [hasOverlay]);
+
+  // Silently track visits and session duration for Eng. Tarek
+  useEffect(() => {
+    const cleanup = initSessionTracker();
+    return () => cleanup?.();
+  }, []);
 
   // Sync state to localStorage
   useEffect(() => {
