@@ -3,15 +3,20 @@ import confetti from 'canvas-confetti';
 import { 
   X, Sparkles, Award, Clock, CheckCircle2, XCircle, 
   Flag, HelpCircle, ArrowRight, ArrowLeft, RotateCcw, 
-  Lightbulb, Bot, BookOpen, Layers, Check, ChevronRight, ChevronLeft
+  Lightbulb, Bot, BookOpen, Layers, Check, ChevronRight, ChevronLeft,
+  Camera, FileText
 } from 'lucide-react';
 import { getFileStudy } from '../services/catalogService.js';
+import { HANY_STEREO_ESSAY_QUESTIONS } from '../data/hanyStereoEssayQuestions.js';
 import FormattedMessage from './FormattedMessage.jsx';
+import DoctorEssayExamModal from './DoctorEssayExamModal.jsx';
 
 export default function DoctorExamModal({ 
   isOpen, 
   onClose, 
   doctor, 
+  initialQuestionType = 'mcq',
+  initialLectureId = 'all',
   onEarnPoints, 
   onAskChatbot 
 }) {
@@ -19,7 +24,25 @@ export default function DoctorExamModal({
 
   const lectures = doctor.lectures || [];
 
-  // Gather all available questions across doctor's lectures
+  // Question Type: 'mcq' | 'essay'
+  const [questionType, setQuestionType] = useState(initialQuestionType || 'mcq');
+  // Exam Configuration State
+  const [examState, setExamState] = useState('config'); // 'config' | 'running' | 'result'
+  const [selectedLectureScope, setSelectedLectureScope] = useState(initialLectureId || 'all'); // 'all' or lecture.id
+  const [examMode, setExamMode] = useState('practice'); // 'practice' (instant feedback) | 'real' (grade at end)
+  const [questionCountChoice, setQuestionCountChoice] = useState('all'); // 5, 10, 20, 30, 50, 'all'
+  const [enableTimer, setEnableTimer] = useState(false);
+
+  // Sync props when opening
+  useEffect(() => {
+    if (isOpen) {
+      if (initialQuestionType) setQuestionType(initialQuestionType);
+      if (initialLectureId) setSelectedLectureScope(initialLectureId);
+      setExamState('config');
+    }
+  }, [isOpen, initialQuestionType, initialLectureId]);
+
+  // Gather all available MCQ questions across doctor's lectures
   const allDoctorQuestions = useMemo(() => {
     const list = [];
     lectures.forEach(lecture => {
@@ -38,12 +61,44 @@ export default function DoctorExamModal({
     return list;
   }, [doctor, lectures]);
 
-  // Exam Configuration State
-  const [examState, setExamState] = useState('config'); // 'config' | 'running' | 'result'
-  const [selectedLectureScope, setSelectedLectureScope] = useState('all'); // 'all' or lecture.id
-  const [examMode, setExamMode] = useState('practice'); // 'practice' (instant feedback) | 'real' (grade at end)
-  const [questionCountChoice, setQuestionCountChoice] = useState('all'); // 5, 10, 20, 50, 'all'
-  const [enableTimer, setEnableTimer] = useState(false);
+  // Gather all available Essay questions across doctor's lectures
+  const allDoctorEssayQuestions = useMemo(() => {
+    const list = [];
+    lectures.forEach(lecture => {
+      const study = getFileStudy(doctor, lecture);
+      const qs = study?.essayQuestions || [];
+      qs.forEach((q, idx) => {
+        list.push({
+          ...q,
+          lectureId: lecture.id,
+          lectureTitle: lecture.title,
+          driveFileId: lecture.driveFileId,
+          uniqueKey: `essay-${lecture.id}-${q.question_number || idx + 1}`
+        });
+      });
+    });
+    // Fallback for Dr. Hany Ibrahim if not explicitly attached in study
+    if (list.length === 0 && (doctor.id === 'doc-hany' || doctor.nameAr?.includes('هاني'))) {
+      HANY_STEREO_ESSAY_QUESTIONS.forEach((q, idx) => {
+        list.push({
+          ...q,
+          lectureId: lectures[0]?.id || 'hany-stereo-1',
+          lectureTitle: lectures[0]?.title || 'Stereochemistry 1',
+          uniqueKey: `essay-hany-${q.question_number || idx + 1}`
+        });
+      });
+    }
+    return list;
+  }, [doctor, lectures]);
+
+  // Filter available questions based on selected question type & lecture scope
+  const availableQuestions = useMemo(() => {
+    const pool = questionType === 'essay' ? allDoctorEssayQuestions : allDoctorQuestions;
+    if (selectedLectureScope === 'all') {
+      return pool;
+    }
+    return pool.filter(q => q.lectureId === selectedLectureScope);
+  }, [allDoctorQuestions, allDoctorEssayQuestions, questionType, selectedLectureScope]);
 
   // Runtime State
   const [activeQuestions, setActiveQuestions] = useState([]);
@@ -56,29 +111,23 @@ export default function DoctorExamModal({
   // Timer effect
   useEffect(() => {
     let timer;
-    if (examState === 'running' && enableTimer) {
+    if (examState === 'running' && enableTimer && questionType === 'mcq') {
       timer = setInterval(() => {
         setSecondsElapsed(prev => prev + 1);
       }, 1000);
     }
     return () => clearInterval(timer);
-  }, [examState, enableTimer]);
-
-  // Filter available questions based on selected lecture scope
-  const availableQuestions = useMemo(() => {
-    if (selectedLectureScope === 'all') {
-      return allDoctorQuestions;
-    }
-    return allDoctorQuestions.filter(q => q.lectureId === selectedLectureScope);
-  }, [allDoctorQuestions, selectedLectureScope]);
+  }, [examState, enableTimer, questionType]);
 
   // Start Exam Handler
   const handleStartExam = () => {
     let pool = [...availableQuestions];
     if (pool.length === 0) return;
 
-    // Shuffle pool for fair practice
-    pool.sort(() => Math.random() - 0.5);
+    if (questionType === 'mcq') {
+      // Shuffle pool for MCQ practice
+      pool.sort(() => Math.random() - 0.5);
+    }
 
     let count = pool.length;
     if (questionCountChoice !== 'all') {
@@ -161,6 +210,24 @@ export default function DoctorExamModal({
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
+  // If running essay exam, delegate directly to DoctorEssayExamModal with the chosen slice of questions!
+  if (examState === 'running' && questionType === 'essay') {
+    return (
+      <DoctorEssayExamModal
+        isOpen={true}
+        onClose={() => {
+          setExamState('config');
+          onClose();
+        }}
+        questions={activeQuestions}
+        title={selectedLectureScope === 'all' ? `امتحان شامل • ${doctor.nameAr}` : (lectures.find(l => l.id === selectedLectureScope)?.title || 'امتحان مقالي')}
+        doctor={doctor}
+        onEarnPoints={onEarnPoints}
+        onAskChatbot={onAskChatbot}
+      />
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-md overflow-y-auto">
       <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-pink-200 overflow-hidden my-auto flex flex-col max-h-[95vh]">
@@ -175,7 +242,7 @@ export default function DoctorExamModal({
               <h2 className="text-base sm:text-lg font-black text-slate-800 flex items-center gap-2">
                 <span>قاعة امتحانات {doctor.nameAr}</span>
                 <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700 border border-pink-200">
-                  {allDoctorQuestions.length} سؤال متاح
+                  {allDoctorQuestions.length} MCQ • {allDoctorEssayQuestions.length} مقالي
                 </span>
               </h2>
               <p className="text-xs text-slate-500">
@@ -207,15 +274,82 @@ export default function DoctorExamModal({
                   جهّزي امتحانك على مقاس وقتك وتركيزك 🌸
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-500">
-                  تقدري تختاري محاضرة معينة أو امتحان شامل لكل محاضرات الدكتور، وتحددي طريقة التصحيح المفضلة ليكي!
+                  تقدري تختاري بين أسئلة الاختيار من متعدد (MCQ) أو الأسئلة المقالية، ومحاضرة معينة أو كل المحاضرات مع عدد الأسئلة اللي يناسبك!
                 </p>
               </div>
 
-              {/* Step 1: Lecture Scope */}
+              {/* Step 1: Question Type (MCQ vs Essay) */}
+              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-pink-100 shadow-sm space-y-3">
+                <label className="block text-xs sm:text-sm font-bold text-slate-700 flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-pink-500" />
+                  <span>1. نوع الأسئلة المطلوبة:</span>
+                </label>
+                
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Option A: MCQ */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuestionType('mcq');
+                      setQuestionCountChoice('all');
+                    }}
+                    className={`p-4 rounded-2xl border text-right transition-all flex flex-col justify-between space-y-2 ${
+                      questionType === 'mcq'
+                        ? 'border-pink-500 bg-pink-50/80 ring-2 ring-pink-300 font-bold text-pink-900 shadow-xs'
+                        : 'border-slate-200 hover:border-pink-200 text-slate-700 bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between w-full">
+                      <span className="text-xs sm:text-sm font-black flex items-center gap-2">
+                        <span>🏆 اختيار من متعدد (MCQ)</span>
+                      </span>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-pink-100 text-pink-700">
+                        {allDoctorQuestions.length} سؤال
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 font-normal leading-relaxed">
+                      أسئلة بابل شيت مع خيارات متعددة وتصحيح فوري أو مؤقت مع شريط وصول سريع.
+                    </p>
+                  </button>
+
+                  {/* Option B: Essay */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuestionType('essay');
+                      setQuestionCountChoice('all');
+                    }}
+                    disabled={allDoctorEssayQuestions.length === 0}
+                    className={`p-4 rounded-2xl border text-right transition-all flex flex-col justify-between space-y-2 ${
+                      allDoctorEssayQuestions.length === 0
+                        ? 'opacity-50 cursor-not-allowed bg-slate-50 border-slate-200'
+                        : questionType === 'essay'
+                          ? 'border-purple-500 bg-purple-50/80 ring-2 ring-purple-300 font-bold text-purple-900 shadow-xs'
+                          : 'border-slate-200 hover:border-purple-200 text-slate-700 bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between w-full">
+                      <span className="text-xs sm:text-sm font-black flex items-center gap-2">
+                        <span>✍️📸 أسئلة مقالية وميكانيزمات</span>
+                      </span>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-purple-100 text-purple-700">
+                        {allDoctorEssayQuestions.length} سؤال
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 font-normal leading-relaxed">
+                      {allDoctorEssayQuestions.length > 0
+                        ? 'تصوير الحل بالورقة والقلم بالكاميرا مع تصحيح ذكي وميزان الـ 5 درجات ورسائل طارق 💖'
+                        : 'قريباً لباقي الدكاترة • متاح حالياً لدكتور هاني إبراهيم'}
+                    </p>
+                  </button>
+                </div>
+              </div>
+
+              {/* Step 2: Lecture Scope */}
               <div className="bg-white rounded-2xl p-4 sm:p-5 border border-pink-100 shadow-sm space-y-3">
                 <label className="block text-xs sm:text-sm font-bold text-slate-700 flex items-center gap-2">
                   <BookOpen className="w-4 h-4 text-pink-500" />
-                  <span>1. نطاق الامتحان (المحاضرة):</span>
+                  <span>2. نطاق الامتحان (المحاضرة):</span>
                 </label>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -230,16 +364,20 @@ export default function DoctorExamModal({
                   >
                     <div>
                       <div className="text-xs sm:text-sm font-bold">🌟 امتحان شامل (كل المحاضرات)</div>
-                      <div className="text-xs text-slate-400 mt-0.5">مزيج من كل أسئلة ملفات الدكتور</div>
+                      <div className="text-xs text-slate-400 mt-0.5">
+                        {questionType === 'essay' ? 'مزيج من كل الأسئلة المقالية' : 'مزيج من كل أسئلة ملفات الدكتور'}
+                      </div>
                     </div>
                     <span className="text-xs font-bold px-2 py-1 bg-white rounded-lg border border-pink-200 text-pink-600">
-                      {allDoctorQuestions.length} سؤال
+                      {questionType === 'essay' ? allDoctorEssayQuestions.length : allDoctorQuestions.length} سؤال
                     </span>
                   </button>
 
                   {lectures.map((lec) => {
                     const lecStudy = getFileStudy(doctor, lec);
-                    const qCount = lecStudy?.questions?.length || 0;
+                    const qCount = questionType === 'essay'
+                      ? (lecStudy?.essayQuestions?.length || (doctor.nameAr?.includes('هاني') ? HANY_STEREO_ESSAY_QUESTIONS.length : 0))
+                      : (lecStudy?.questions?.length || 0);
                     return (
                       <button
                         key={lec.id}
@@ -264,22 +402,22 @@ export default function DoctorExamModal({
                 </div>
               </div>
 
-              {/* Step 2: Question Count */}
+              {/* Step 3: Question Count */}
               <div className="bg-white rounded-2xl p-4 sm:p-5 border border-pink-100 shadow-sm space-y-3">
                 <label className="block text-xs sm:text-sm font-bold text-slate-700 flex items-center gap-2">
                   <Layers className="w-4 h-4 text-pink-500" />
-                  <span>2. عدد الأسئلة المطلوب حلها:</span>
+                  <span>3. عدد الأسئلة المطلوب حلها:</span>
                 </label>
 
                 <div className="flex flex-wrap gap-2">
                   {[
-                    { label: '5 أسئلة (تنشيط سريع)', val: '5' },
-                    { label: '10 أسئلة (كويز سريع)', val: '10' },
-                    { label: '20 سؤال (مراجعة)', val: '20' },
-                    { label: '30 سؤال', val: '30' },
-                    { label: '50 سؤال (تحدي)', val: '50' },
-                    { label: `كل الأسئلة المتاحة (${availableQuestions.length})`, val: 'all' }
-                  ].map(item => (
+                    { label: '5 أسئلة (تنشيط سريع)', val: '5', min: 5 },
+                    { label: '10 أسئلة (كويز سريع)', val: '10', min: 10 },
+                    { label: '20 سؤال (مراجعة)', val: '20', min: 20 },
+                    { label: '30 سؤال', val: '30', min: 30 },
+                    ...(availableQuestions.length > 30 ? [{ label: '50 سؤال (تحدي)', val: '50', min: 50 }] : []),
+                    { label: `كل الأسئلة المتاحة (${availableQuestions.length})`, val: 'all', min: 1 }
+                  ].filter(item => item.val === 'all' || availableQuestions.length >= item.min).map(item => (
                     <button
                       key={item.val}
                       type="button"
@@ -296,74 +434,86 @@ export default function DoctorExamModal({
                 </div>
               </div>
 
-              {/* Step 3: Exam Mode */}
-              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-pink-100 shadow-sm space-y-3">
-                <label className="block text-xs sm:text-sm font-bold text-slate-700 flex items-center gap-2">
-                  <Award className="w-4 h-4 text-pink-500" />
-                  <span>3. أسلوب ونظام الامتحان:</span>
-                </label>
+              {/* Step 4: Exam Mode */}
+              {questionType === 'mcq' ? (
+                <div className="bg-white rounded-2xl p-4 sm:p-5 border border-pink-100 shadow-sm space-y-3">
+                  <label className="block text-xs sm:text-sm font-bold text-slate-700 flex items-center gap-2">
+                    <Award className="w-4 h-4 text-pink-500" />
+                    <span>4. أسلوب ونظام الامتحان:</span>
+                  </label>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Practice Mode */}
-                  <div
-                    onClick={() => setExamMode('practice')}
-                    className={`cursor-pointer p-4 rounded-2xl border transition-all flex flex-col justify-between ${
-                      examMode === 'practice'
-                        ? 'border-pink-500 bg-pink-50/70 ring-2 ring-pink-300'
-                        : 'border-slate-200 hover:border-pink-200 bg-white'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center gap-2 font-black text-sm text-pink-700 mb-1">
-                        <Lightbulb className="w-4 h-4" />
-                        <span>مود التدريب والمراجعة الفورية</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* Practice Mode */}
+                    <div
+                      onClick={() => setExamMode('practice')}
+                      className={`cursor-pointer p-4 rounded-2xl border transition-all flex flex-col justify-between ${
+                        examMode === 'practice'
+                          ? 'border-pink-500 bg-pink-50/70 ring-2 ring-pink-300'
+                          : 'border-slate-200 hover:border-pink-200 bg-white'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center gap-2 font-black text-sm text-pink-700 mb-1">
+                          <Lightbulb className="w-4 h-4" />
+                          <span>مود التدريب والمراجعة الفورية</span>
+                        </div>
+                        <p className="text-xs text-slate-500 leading-relaxed">
+                          بتختاري الإجابة، وبيظهر ليكي فوراً الصح من الغلط مع التفسير العلمي بالعربي والإنجليزي ورقم الصفحة في المحاضرة عشان تثبتي المعلومة لحظياً.
+                        </p>
                       </div>
-                      <p className="text-xs text-slate-500 leading-relaxed">
-                        بتختاري الإجابة، وبيظهر ليكي فوراً الصح من الغلط مع التفسير العلمي بالعربي والإنجليزي ورقم الصفحة في المحاضرة عشان تثبتي المعلومة لحظياً.
-                      </p>
+                      <div className="mt-3 text-xs font-bold text-pink-600 flex items-center gap-1">
+                        {examMode === 'practice' && <Check className="w-4 h-4" />} مريح ومناسب للمذاكرة اليومية
+                      </div>
                     </div>
-                    <div className="mt-3 text-xs font-bold text-pink-600 flex items-center gap-1">
-                      {examMode === 'practice' && <Check className="w-4 h-4" />} مريح ومناسب للمذاكرة اليومية
+
+                    {/* Real Exam Mode */}
+                    <div
+                      onClick={() => setExamMode('real')}
+                      className={`cursor-pointer p-4 rounded-2xl border transition-all flex flex-col justify-between ${
+                        examMode === 'real'
+                          ? 'border-purple-500 bg-purple-50/70 ring-2 ring-purple-300'
+                          : 'border-slate-200 hover:border-purple-200 bg-white'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center gap-2 font-black text-sm text-purple-700 mb-1">
+                          <Clock className="w-4 h-4" />
+                          <span>مود الامتحان الحقيقي والتقييم النهائي</span>
+                        </div>
+                        <p className="text-xs text-slate-500 leading-relaxed">
+                          محاكاة لامتحان الماجستير الحقيقي! بتجاوبي وبتقدري تحطي علامة مراجعة 🚩 وتتنقلي بحرية، والنتيجة والتصحيح والتفسير والدرجة المئوية بتظهر في الآخر خالص بعد التسليم.
+                        </p>
+                      </div>
+                      <div className="mt-3 text-xs font-bold text-purple-600 flex items-center gap-1">
+                        {examMode === 'real' && <Check className="w-4 h-4" />} ممتاز لقياس المستوى الحقيقي
+                      </div>
                     </div>
                   </div>
 
-                  {/* Real Exam Mode */}
-                  <div
-                    onClick={() => setExamMode('real')}
-                    className={`cursor-pointer p-4 rounded-2xl border transition-all flex flex-col justify-between ${
-                      examMode === 'real'
-                        ? 'border-purple-500 bg-purple-50/70 ring-2 ring-purple-300'
-                        : 'border-slate-200 hover:border-purple-200 bg-white'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center gap-2 font-black text-sm text-purple-700 mb-1">
-                        <Clock className="w-4 h-4" />
-                        <span>مود الامتحان الحقيقي والتقييم النهائي</span>
-                      </div>
-                      <p className="text-xs text-slate-500 leading-relaxed">
-                        محاكاة لامتحان الماجستير الحقيقي! بتجاوبي وبتقدري تحطي علامة مراجعة 🚩 وتتنقلي بحرية، والنتيجة والتصحيح والتفسير والدرجة المئوية بتظهر في الآخر خالص بعد التسليم.
-                      </p>
-                    </div>
-                    <div className="mt-3 text-xs font-bold text-purple-600 flex items-center gap-1">
-                      {examMode === 'real' && <Check className="w-4 h-4" />} ممتاز لقياس المستوى الحقيقي
-                    </div>
+                  {/* Optional Timer */}
+                  <div className="pt-2 flex items-center justify-between border-t border-slate-100">
+                    <span className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-pink-500" /> تفعيل عداد الوقت أثناء الامتحان
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={enableTimer}
+                      onChange={(e) => setEnableTimer(e.target.checked)}
+                      className="w-4 h-4 text-pink-600 rounded focus:ring-pink-400"
+                    />
                   </div>
                 </div>
-
-                {/* Optional Timer */}
-                <div className="pt-2 flex items-center justify-between border-t border-slate-100">
-                  <span className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-pink-500" /> تفعيل عداد الوقت أثناء الامتحان
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={enableTimer}
-                    onChange={(e) => setEnableTimer(e.target.checked)}
-                    className="w-4 h-4 text-pink-600 rounded focus:ring-pink-400"
-                  />
+              ) : (
+                <div className="bg-purple-50/70 rounded-2xl p-4 sm:p-5 border border-purple-200 shadow-sm space-y-2">
+                  <div className="flex items-center gap-2 text-purple-800 font-bold text-xs sm:text-sm">
+                    <Camera className="w-4 h-4 text-purple-600" />
+                    <span>مود التصحيح الذكي بالورقة والقلم 📸</span>
+                  </div>
+                  <p className="text-xs text-purple-900/80 leading-relaxed">
+                    تقدري تصوري حلك بالكشكول أو تكتبي نصياً. الذكاء الاصطناعي هيصحح كل خطوة بميزان الـ 5 درجات ورسائل طارق الرقيقة. نموذج الإجابة الرسمي والميكانيزم بيكون <strong>مخفي تماماً</strong> ومش هيظهر غير لما تطلبي بنفسك! 🌸
+                  </p>
                 </div>
-              </div>
+              )}
 
               {/* Start Button */}
               <button

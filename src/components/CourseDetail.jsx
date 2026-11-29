@@ -14,6 +14,7 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
   const [selectedId, setSelectedId] = useState(files[0]?.id || null);
   const [activeTab, setActiveTab] = useState('file');
   const [isExamOpen, setIsExamOpen] = useState(Boolean(autoOpenExam));
+  const [examQuestionType, setExamQuestionType] = useState('mcq');
   const [isEssayExamOpen, setIsEssayExamOpen] = useState(false);
 
   useEffect(() => {
@@ -37,9 +38,6 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
 
   const handleTabClick = (tabId) => {
     setActiveTab(tabId);
-    if (tabId === 'exam' && !isHanyDoctor) {
-      setIsExamOpen(true);
-    }
   };
 
   return (
@@ -213,7 +211,10 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
                     </div>
                     <button
                       type="button"
-                      onClick={() => setIsExamOpen(true)}
+                      onClick={() => {
+                        setExamQuestionType('mcq');
+                        setIsExamOpen(true);
+                      }}
                       className="w-full py-3 rounded-2xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-pink-200 transition-all flex items-center justify-center gap-2"
                     >
                       <Award className="w-4 h-4" />
@@ -244,7 +245,10 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
                     </div>
                     <button
                       type="button"
-                      onClick={() => setIsEssayExamOpen(true)}
+                      onClick={() => {
+                        setExamQuestionType('essay');
+                        setIsExamOpen(true);
+                      }}
                       className="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-600 via-rose-600 to-pink-600 hover:opacity-95 text-white font-bold text-xs sm:text-sm shadow-md shadow-purple-200 transition-all flex items-center justify-center gap-2"
                     >
                       <Camera className="w-4 h-4" />
@@ -256,7 +260,10 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
                 <div className="pt-2">
                   <button
                     type="button"
-                    onClick={() => setIsExamOpen(true)}
+                    onClick={() => {
+                      setExamQuestionType('mcq');
+                      setIsExamOpen(true);
+                    }}
                     className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white font-black text-sm sm:text-base shadow-lg shadow-pink-200 hover:shadow-xl hover:opacity-95 transition-all inline-flex items-center gap-2"
                   >
                     <Award className="w-5 h-5" />
@@ -273,13 +280,8 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
         isOpen={isExamOpen}
         onClose={() => setIsExamOpen(false)}
         doctor={course}
-        onEarnPoints={onEarnPoints}
-        onAskChatbot={onAskChatbot}
-      />
-
-      <DoctorEssayExamModal
-        isOpen={isEssayExamOpen}
-        onClose={() => setIsEssayExamOpen(false)}
+        initialQuestionType={examQuestionType}
+        initialLectureId={selectedFile?.id || 'all'}
         onEarnPoints={onEarnPoints}
         onAskChatbot={onAskChatbot}
       />

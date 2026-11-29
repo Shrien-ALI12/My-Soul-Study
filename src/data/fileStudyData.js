@@ -1,5 +1,6 @@
 import { SOAP_QUESTIONS, SOAP_FLASHCARDS } from './soapQuestionBank.js';
 import { HANY_STEREOCHEMISTRY_QUESTIONS } from './hanyStereoQuestions.js';
+import { HANY_STEREO_ESSAY_QUESTIONS } from './hanyStereoEssayQuestions.js';
 
 // Every pack belongs to one Drive file. Questions authored for the site are
 // revision exercises, not a claim that they are official exam questions.
@@ -500,4 +501,5 @@ FILE_STUDY_DATA[soapBookId] = {
 const hanyStereoId = '1W7WydbxG1DF6_r98Sb_nreFj1lOt1i40';
 if (FILE_STUDY_DATA[hanyStereoId]) {
   FILE_STUDY_DATA[hanyStereoId].questions = HANY_STEREOCHEMISTRY_QUESTIONS;
+  FILE_STUDY_DATA[hanyStereoId].essayQuestions = HANY_STEREO_ESSAY_QUESTIONS;
 }

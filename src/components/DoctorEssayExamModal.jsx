@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import { 
   X, Sparkles, Award, Camera, Upload, Trash2, CheckCircle2, XCircle, 
@@ -9,31 +9,59 @@ import { HANY_STEREO_ESSAY_QUESTIONS } from '../data/hanyStereoEssayQuestions.js
 import { gradeEssayAnswer } from '../services/essayGradingService.js';
 import ChemicalDiagram from './ChemicalDiagram.jsx';
 
-export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, onAskChatbot }) {
+export default function DoctorEssayExamModal({ 
+  isOpen, 
+  onClose, 
+  questions: passedQuestions = null,
+  title = '',
+  doctor = null,
+  onEarnPoints, 
+  onAskChatbot 
+}) {
   if (!isOpen) return null;
 
-  const questions = HANY_STEREO_ESSAY_QUESTIONS;
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const currentQ = questions[currentIndex];
+  const questions = (passedQuestions && passedQuestions.length > 0) 
+    ? passedQuestions 
+    : HANY_STEREO_ESSAY_QUESTIONS;
 
-  // User input states per question: { [questionNumber]: { text: string, imageBase64: string, imageMime: string, imageName: string } }
+  const [currentIndex, setCurrentIndex] = useState(0);
+
+  // Safety check on index
+  useEffect(() => {
+    if (currentIndex >= questions.length) {
+      setCurrentIndex(0);
+    }
+  }, [questions.length, currentIndex]);
+
+  const currentQ = questions[currentIndex] || questions[0];
+  const questionKey = currentQ?.uniqueKey || currentQ?.question_number || (currentIndex + 1);
+
+  // User input states per question: { [key]: { text: string, imageBase64: string, imageMime: string, imageName: string } }
   const [userSubmissions, setUserSubmissions] = useState({});
-  // Evaluation results per question: { [questionNumber]: { awardedMarks, percentage, pointsBreakdown, tarekFeedback, strengths, improvements } }
+  // Evaluation results per question: { [key]: { awardedMarks, percentage, pointsBreakdown, tarekFeedback, strengths, improvements } }
   const [evaluations, setEvaluations] = useState({});
   // Input mode: 'camera' | 'text'
   const [inputMode, setInputMode] = useState('camera');
   // Loading state
   const [isGrading, setIsGrading] = useState(false);
   const [gradeError, setGradeError] = useState(null);
-  // Show model answer toggle
+  // Show model answer toggle (ALWAYS starts false so model answer is NEVER revealed until requested)
   const [showModelAnswer, setShowModelAnswer] = useState(false);
   // Overall report view
   const [showReport, setShowReport] = useState(false);
 
   const fileInputRef = useRef(null);
 
-  const currentSubmission = userSubmissions[currentQ.question_number] || { text: '', imageBase64: null, imageMime: 'image/jpeg', imageName: '' };
-  const currentEval = evaluations[currentQ.question_number] || null;
+  const currentSubmission = userSubmissions[questionKey] || { text: '', imageBase64: null, imageMime: 'image/jpeg', imageName: '' };
+  const currentEval = evaluations[questionKey] || null;
+
+  // Change question handler (resets model answer visibility so next question stays hidden)
+  const goToQuestion = (idx) => {
+    setCurrentIndex(idx);
+    setShowModelAnswer(false);
+    setShowReport(false);
+    setGradeError(null);
+  };
 
   // Handle image upload / camera capture
   const handleImageChange = (e) => {
@@ -50,8 +78,8 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
       const base64String = event.target.result;
       setUserSubmissions(prev => ({
         ...prev,
-        [currentQ.question_number]: {
-          ...prev[currentQ.question_number],
+        [questionKey]: {
+          ...prev[questionKey],
           imageBase64: base64String,
           imageMime: file.type || 'image/jpeg',
           imageName: file.name || 'paper_solution.jpg'
@@ -64,8 +92,8 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
   const handleRemoveImage = () => {
     setUserSubmissions(prev => ({
       ...prev,
-      [currentQ.question_number]: {
-        ...prev[currentQ.question_number],
+      [questionKey]: {
+        ...prev[questionKey],
         imageBase64: null,
         imageName: ''
       }
@@ -76,8 +104,8 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
   const handleTextChange = (text) => {
     setUserSubmissions(prev => ({
       ...prev,
-      [currentQ.question_number]: {
-        ...prev[currentQ.question_number],
+      [questionKey]: {
+        ...prev[questionKey],
         text
       }
     }));
@@ -103,7 +131,7 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
 
       setEvaluations(prev => ({
         ...prev,
-        [currentQ.question_number]: result
+        [questionKey]: result
       }));
 
       // Reward points
@@ -131,7 +159,6 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
   // Calculated overall stats
   const gradedQuestionsCount = Object.keys(evaluations).length;
   const totalMarksEarned = Object.values(evaluations).reduce((sum, ev) => sum + (ev.awardedMarks || 0), 0);
-  const totalMaxMarks = questions.length * 5; // 150 marks
   const overallPercentage = gradedQuestionsCount > 0 ? Math.round((totalMarksEarned / (gradedQuestionsCount * 5)) * 100) : 0;
 
   return (
@@ -150,11 +177,11 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
                   امتحان الأسئلة المقالية والميكانيزمات 🔬
                 </h2>
                 <span className="hidden sm:inline-block text-[11px] font-bold bg-white/20 px-2.5 py-0.5 rounded-full">
-                  د. هاني إبراهيم • Stereochemistry
+                  {title || (doctor ? doctor.nameAr : 'د. هاني إبراهيم')} • {questions.length} سؤال
                 </span>
               </div>
               <p className="text-[11px] sm:text-xs text-pink-100 flex items-center gap-1">
-                <span>30 سؤال مقالي مع التصحيح الذكي بالكاميرا ونموذج الإجابة</span>
+                <span>تصحيح ذكي بالورقة والقلم ونموذج الإجابة الرسمي</span>
                 <span>• حبيبك طارق 💍</span>
               </p>
             </div>
@@ -169,7 +196,7 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
               }`}
             >
               <Award className="w-4 h-4" />
-              <span className="hidden sm:inline">تقرير النتيجة</span> ({gradedQuestionsCount}/30)
+              <span className="hidden sm:inline">تقرير النتيجة</span> ({gradedQuestionsCount}/{questions.length})
             </button>
             <button
               type="button"
@@ -187,8 +214,9 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
           <span className="text-xs font-bold text-slate-500 ml-2 shrink-0">الأسئلة:</span>
           {questions.map((q, idx) => {
             const isCurrent = idx === currentIndex;
-            const ev = evaluations[q.question_number];
-            const hasSub = userSubmissions[q.question_number]?.text || userSubmissions[q.question_number]?.imageBase64;
+            const qK = q.uniqueKey || q.question_number || (idx + 1);
+            const ev = evaluations[qK];
+            const hasSub = userSubmissions[qK]?.text || userSubmissions[qK]?.imageBase64;
             
             let btnClass = 'bg-white text-slate-700 border-slate-200 hover:border-pink-300';
             if (ev) {
@@ -201,19 +229,15 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
 
             return (
               <button
-                key={q.question_number}
+                key={qK}
                 type="button"
-                onClick={() => {
-                  setCurrentIndex(idx);
-                  setShowReport(false);
-                  setShowModelAnswer(false);
-                }}
+                onClick={() => goToQuestion(idx)}
                 className={`min-w-8 h-8 px-2 rounded-lg text-xs font-bold border transition-all flex items-center justify-center shrink-0 ${btnClass} ${
                   isCurrent ? 'ring-2 ring-pink-500 scale-105 font-black z-10' : ''
                 }`}
-                title={`سؤال ${q.question_number}: ${q.topic}`}
+                title={`سؤال ${idx + 1}: ${q.topic || ''}`}
               >
-                {q.question_number}
+                {idx + 1}
               </button>
             );
           })}
@@ -238,7 +262,7 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl mx-auto">
               <div className="p-4 rounded-2xl bg-pink-50 border border-pink-200 text-center">
                 <span className="block text-xs font-bold text-pink-600 mb-1">الأسئلة المصححة</span>
-                <span className="text-2xl font-black text-slate-800">{gradedQuestionsCount} <span className="text-xs text-slate-400">/ 30</span></span>
+                <span className="text-2xl font-black text-slate-800">{gradedQuestionsCount} <span className="text-xs text-slate-400">/ {questions.length}</span></span>
               </div>
               <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center">
                 <span className="block text-xs font-bold text-emerald-600 mb-1">الدرجات المحصلة</span>
@@ -259,24 +283,22 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
             <div className="max-w-3xl mx-auto space-y-3">
               <h4 className="font-bold text-sm text-slate-700">تفاصيل كل سؤال:</h4>
               <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
-                {questions.map((q) => {
-                  const ev = evaluations[q.question_number];
+                {questions.map((q, idx) => {
+                  const qK = q.uniqueKey || q.question_number || (idx + 1);
+                  const ev = evaluations[qK];
                   return (
                     <div 
-                      key={q.question_number} 
-                      onClick={() => {
-                        setCurrentIndex(q.question_number - 1);
-                        setShowReport(false);
-                      }}
+                      key={qK} 
+                      onClick={() => goToQuestion(idx)}
                       className="p-3.5 hover:bg-pink-50/50 cursor-pointer flex items-center justify-between transition-colors"
                     >
                       <div className="flex items-center gap-3">
                         <span className="w-7 h-7 rounded-lg bg-pink-100 text-pink-700 font-bold text-xs flex items-center justify-center shrink-0">
-                          {q.question_number}
+                          {idx + 1}
                         </span>
                         <div>
                           <p className="text-xs sm:text-sm font-bold text-slate-800 line-clamp-1">{q.question_ar}</p>
-                          <span className="text-[10px] text-slate-400">{q.topic} • ص {q.ideal_answer.source_page}</span>
+                          <span className="text-[10px] text-slate-400">{q.topic || 'الكيمياء الفراغية'} • ص {q.ideal_answer?.source_page || q.source_page || '-'}</span>
                         </div>
                       </div>
                       <div className="shrink-0 text-left">
@@ -308,17 +330,19 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="px-2.5 py-1 rounded-xl bg-pink-600 text-white text-xs font-black">
-                      سؤال {currentQ.question_number} من 30
+                      سؤال {currentIndex + 1} من {questions.length}
                     </span>
                     <span className="px-2.5 py-1 rounded-xl bg-purple-100 text-purple-700 text-xs font-bold">
-                      {currentQ.topic}
+                      {currentQ.topic || 'الكيمياء الفراغية'}
                     </span>
-                    <span className="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-[11px]">
-                      ص {currentQ.ideal_answer?.source_page}
-                    </span>
+                    {currentQ.ideal_answer?.source_page && (
+                      <span className="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-[11px]">
+                        ص {currentQ.ideal_answer.source_page}
+                      </span>
+                    )}
                   </div>
                   <span className="text-xs font-black text-pink-700 bg-pink-100/80 px-2.5 py-1 rounded-xl">
-                    الدرجة: {currentQ.max_marks} درجات
+                    الدرجة: {currentQ.max_marks || 5} درجات
                   </span>
                 </div>
 
@@ -326,9 +350,11 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
                   <h3 className="text-base sm:text-lg font-black text-slate-800 leading-relaxed">
                     {currentQ.question_ar}
                   </h3>
-                  <p className="text-xs text-slate-500 font-mono italic">
-                    {currentQ.question_en}
-                  </p>
+                  {currentQ.question_en && (
+                    <p className="text-xs text-slate-500 font-mono italic">
+                      {currentQ.question_en}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -422,7 +448,7 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
                         type="text"
                         value={currentSubmission.text}
                         onChange={(e) => handleTextChange(e.target.value)}
-                        placeholder="مثال: ركزي على مسقط نيومان الثاني في التوضيح..."
+                        placeholder="مثال: ركزت على تحديد R/S للمركز الثاني..."
                         className="w-full px-3.5 py-2 text-xs rounded-xl border border-pink-200 focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white"
                       />
                     </div>
@@ -474,10 +500,14 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
                 <button
                   type="button"
                   onClick={() => setShowModelAnswer(!showModelAnswer)}
-                  className="px-4 py-2.5 rounded-xl border border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                  className={`px-4 py-2.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                    showModelAnswer 
+                      ? 'border-purple-300 bg-purple-100 text-purple-800' 
+                      : 'border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100'
+                  }`}
                 >
                   <Eye className="w-3.5 h-3.5" />
-                  <span>{showModelAnswer ? 'إخفاء نموذج الإجابة الرسمي' : 'عرض نموذج الإجابة والميكانيزم 🧪'}</span>
+                  <span>{showModelAnswer ? 'إخفاء نموذج الإجابة ✕' : 'عرض نموذج الإجابة والميكانيزم 🧪'}</span>
                 </button>
               </div>
 
@@ -591,12 +621,48 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
                 </div>
               )}
 
-              {/* Model Answer (Always available or toggled) */}
-              {(showModelAnswer || !currentEval) && (
-                <div className="space-y-3 p-4 sm:p-5 rounded-2xl bg-white border border-purple-200 shadow-xs">
-                  <div className="flex items-center gap-2 text-xs font-bold text-purple-700 border-b border-purple-100 pb-2">
-                    <BookOpen className="w-4 h-4" />
-                    <span>نموذج الإجابة الرسمي من محاضرات د. هاني:</span>
+              {/* Waiting State: Shown ONLY when NOT evaluated yet and model answer is NOT revealed */}
+              {!currentEval && !showModelAnswer && (
+                <div className="h-full min-h-[300px] flex flex-col items-center justify-center p-6 text-center space-y-3 rounded-2xl border-2 border-dashed border-pink-200 bg-white/70">
+                  <div className="w-14 h-14 rounded-2xl bg-pink-100 text-pink-600 flex items-center justify-center text-2xl shadow-xs">
+                    🌸
+                  </div>
+                  <div className="space-y-1.5 max-w-sm">
+                    <h4 className="text-sm font-black text-slate-800">
+                      في انتظار إجابتك الجميلة يا دكتورة شيرين 💖
+                    </h4>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      صوّري حلك بالورقة والقلم أو اكتبي إجابتك، واضغطي <strong>«تصحيح الإجابة بالذكاء الاصطناعي»</strong> عشان تظهر النتيجة وميزان الـ 5 درجات ورسالة طارق هنا فوراً!
+                    </p>
+                  </div>
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowModelAnswer(true)}
+                      className="px-3.5 py-1.5 rounded-xl border border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100 text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-xs"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>عايزة تشوفي نموذج الإجابة والميكانيزم الآن؟ 🧪</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Model Answer (ONLY when explicitly requested by user) */}
+              {showModelAnswer && (
+                <div className="space-y-3 p-4 sm:p-5 rounded-2xl bg-white border border-purple-200 shadow-xs animate-in fade-in duration-200">
+                  <div className="flex items-center justify-between border-b border-purple-100 pb-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-purple-700">
+                      <BookOpen className="w-4 h-4" />
+                      <span>نموذج الإجابة الرسمي من محاضرات د. هاني:</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowModelAnswer(false)}
+                      className="text-slate-400 hover:text-slate-600 text-[11px] font-bold"
+                    >
+                      إخفاء ✕
+                    </button>
                   </div>
 
                   {/* Key Rubric Points */}
@@ -654,8 +720,7 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
             type="button"
             onClick={() => {
               if (currentIndex > 0) {
-                setCurrentIndex(currentIndex - 1);
-                setShowModelAnswer(false);
+                goToQuestion(currentIndex - 1);
               }
             }}
             disabled={currentIndex === 0}
@@ -677,8 +742,7 @@ export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, on
             type="button"
             onClick={() => {
               if (currentIndex < questions.length - 1) {
-                setCurrentIndex(currentIndex + 1);
-                setShowModelAnswer(false);
+                goToQuestion(currentIndex + 1);
               } else {
                 setShowReport(true);
               }
