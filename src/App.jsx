@@ -484,6 +484,72 @@ export default function App() {
               {/* Shery's Study Growth Tree Widget */}
               <GrowthTreeWidget points={points} notesCount={notes.length} timeUntilReset={timeUntilReset} />
 
+              {/* Doctor Hany Ibrahim Featured Master Guide Card */}
+              {(() => {
+                const hanyCourse = courses.find(c => c.id === 'doc-hany' || c.nameAr.includes('هاني'));
+                if (!hanyCourse) return null;
+                return (
+                  <div className="rounded-3xl p-5 sm:p-7 bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white shadow-xl shadow-pink-200/50 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/20 pb-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="p-2 bg-white/20 rounded-xl backdrop-blur-md text-base">🌟</span>
+                        <div>
+                          <span className="text-xs font-bold uppercase tracking-wider text-pink-200 block">الدكتور المكتمل 100% حالياً</span>
+                          <h3 className="text-lg sm:text-xl font-black">أ.د/ هاني إبراهيم — الكيمياء الفراغية (Stereochemistry 1)</h3>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedCourse(hanyCourse);
+                            setActiveLecture(hanyCourse.lectures?.[0] || null);
+                            setAutoOpenExam(false);
+                          }}
+                          className="px-3.5 py-1.5 rounded-xl bg-white text-pink-700 text-xs font-black hover:bg-pink-50 transition-colors shadow-sm"
+                        >
+                          مذاكرة المحاضرة 📖
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedCourse(hanyCourse);
+                            setActiveLecture(hanyCourse.lectures?.[0] || null);
+                            setAutoOpenExam(true);
+                          }}
+                          className="px-3.5 py-1.5 rounded-xl bg-purple-900/60 text-white border border-white/30 text-xs font-black hover:bg-purple-900/80 transition-colors shadow-sm"
+                        >
+                          قاعة الامتحانات (100 MCQ) 📝
+                        </button>
+                      </div>
+                    </div>
+
+                    <p className="text-xs sm:text-sm text-pink-50 leading-relaxed font-medium">
+                      يا دكتورة قلبي شيري 💍❤️، دكتور هاني هو أول دكتور جاهز ومكتمل بنسبة 100% بكافة ملفاته وتفاصيله؛ متاح ليكي فيه ملف الـ PDF الأصلي، مذاكرة تفصيلية بـ 10 محاور علمية مع رسوم المركبات الفراغية الحية، 20 كارت مراجعة ذكي، وقاعة امتحانات كاملة (100 سؤال MCQ بالحل والتفسير المزدوج).
+                    </p>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-center text-xs">
+                      <div className="p-2.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/15">
+                        <strong className="block text-amber-200 text-sm">19 صفحة</strong>
+                        <span className="text-[11px] text-pink-100">عارض PDF تفاعلي</span>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/15">
+                        <strong className="block text-amber-200 text-sm">10 محاور</strong>
+                        <span className="text-[11px] text-pink-100">شرح ورسوم مركبات</span>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/15">
+                        <strong className="block text-amber-200 text-sm">20 كارت</strong>
+                        <span className="text-[11px] text-pink-100">مفاهيم وقواعد CIP</span>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/15">
+                        <strong className="block text-amber-200 text-sm">100 سؤال</strong>
+                        <span className="text-[11px] text-pink-100">مود تدريب + مود امتحان</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Courses Section Title */}
               <div className="flex items-center justify-between pt-4">
                 <div>

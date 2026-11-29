@@ -25,7 +25,20 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
   const cards = study?.flashcards || [];
   useEffect(() => { onLectureChange?.(selectedFile); }, [selectedFile, onLectureChange]);
   const selectFile = file => { setSelectedId(file.id); setActiveTab('file'); };
-  const tabs = [['file', 'عرض الملف', FileText], ['study', 'مذاكرة الملف', Sparkles], ['quiz', 'أسئلة الملف', HelpCircle]];
+  const tabs = [
+    ['file', 'عرض الملف', FileText],
+    ['study', 'مذاكرة الملف والكروت', Sparkles],
+    ['exam', 'قاعة الامتحانات 📝', Award]
+  ];
+
+  const handleTabClick = (tabId) => {
+    setActiveTab(tabId);
+    if (tabId === 'exam') {
+      setIsExamOpen(true);
+    }
+  };
+
+  const isHanyDoctor = course.id === 'doc-hany' || course.nameAr.includes('هاني');
 
   return (
     <div className="min-w-0 space-y-5">
@@ -55,6 +68,80 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
         </div>
       </header>
 
+      {/* Doctor Hany Ibrahim Guidance & Roadmap Banner */}
+      {isHanyDoctor && (
+        <div className="rounded-3xl p-5 sm:p-7 bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white shadow-xl shadow-pink-200/50 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/20 pb-3">
+            <div className="flex items-center gap-2.5">
+              <span className="p-2 bg-white/20 rounded-xl backdrop-blur-md">🌟</span>
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-pink-200 block">دكتور مكتمل 100% حالياً</span>
+                <h3 className="text-lg sm:text-xl font-black">أ.د/ هاني إبراهيم — الكيمياء الفراغية (Stereochemistry 1)</h3>
+              </div>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-white/20 text-xs font-bold backdrop-blur-md">
+              19 صفحة • 100 سؤال MCQ • 20 كارت ذكي
+            </span>
+          </div>
+
+          <p className="text-xs sm:text-sm text-pink-50 leading-relaxed font-medium">
+            يا دكتورة قلبي شيري 💍❤️، دكتور هاني هو أول دكتور تم تجهيزه بالكامل بنسبة 100% بكل تفاصيله الأكاديمية عشان تمشي خطوة بخطوة وتوصلي لأعلى امتياز بسهولة ويقين!
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+            {/* What is available */}
+            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3.5 border border-white/15 space-y-2">
+              <span className="text-xs font-black text-amber-200 flex items-center gap-1.5">
+                <span>📦</span> إيه اللي متاح ليكي عند د/ هاني دلوقتي؟
+              </span>
+              <ul className="text-xs space-y-1.5 text-white/90">
+                <li className="flex items-start gap-1.5">
+                  <span className="text-pink-300 font-bold">•</span>
+                  <span><strong>ملف PDF الأصلي:</strong> عارض سريع وواضح للمحاضرة كاملة (19 صفحة).</span>
+                </li>
+                <li className="flex items-start gap-1.5">
+                  <span className="text-pink-300 font-bold">•</span>
+                  <span><strong>مذاكرة مفصلة بـ 10 محاور:</strong> شرح دقيق عربي وإنجليزي مع رسوم المركبات الحية (Wedge-Dash, Newman, Fischer, Meso, E/Z).</span>
+                </li>
+                <li className="flex items-start gap-1.5">
+                  <span className="text-pink-300 font-bold">•</span>
+                  <span><strong>20 كارت مراجعة ذكي:</strong> تلخيص سريع للمصطلحات والقوانين وقواعد CIP.</span>
+                </li>
+                <li className="flex items-start gap-1.5">
+                  <span className="text-pink-300 font-bold">•</span>
+                  <span><strong>قاعة امتحانات (100 سؤال MCQ):</strong> حل فوري مع التفسير أو امتحان حقيقي بالدرجات.</span>
+                </li>
+              </ul>
+            </div>
+
+            {/* How to study */}
+            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3.5 border border-white/15 space-y-2">
+              <span className="text-xs font-black text-emerald-200 flex items-center gap-1.5">
+                <span>🎯</span> خطة المذاكرة المقترحة (تذاكري إزاي؟)
+              </span>
+              <ol className="text-xs space-y-1.5 text-white/90">
+                <li className="flex items-start gap-1.5">
+                  <span className="px-1.5 py-0.2 rounded bg-white/20 font-bold text-[10px]">1</span>
+                  <span>ابدأي بتبويب <strong>«مذاكرة الملف والكروت»</strong> واقرأي المحاور التوضيحية ورسوم المركبات.</span>
+                </li>
+                <li className="flex items-start gap-1.5">
+                  <span className="px-1.5 py-0.2 rounded bg-white/20 font-bold text-[10px]">2</span>
+                  <span>قلّبي كروت المراجعة لتثبيت التعريفات وقوانين الدوران النوعي وقاعدة فيشر.</span>
+                </li>
+                <li className="flex items-start gap-1.5">
+                  <span className="px-1.5 py-0.2 rounded bg-white/20 font-bold text-[10px]">3</span>
+                  <span>ألقي نظرة على تبويب <strong>«عرض الملف»</strong> لتثبيت السلايدات في الذاكرة البصرية.</span>
+                </li>
+                <li className="flex items-start gap-1.5">
+                  <span className="px-1.5 py-0.2 rounded bg-white/20 font-bold text-[10px]">4</span>
+                  <span>ادخلي <strong>«قاعة الامتحانات»</strong>: حلي تدريب فوري أولاً ثم خدي امتحان كامل بالوقت!</span>
+                </li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="lecture-layout grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         <aside className="lecture-sidebar min-w-0 lg:col-span-4 space-y-3" aria-label="ملفات الدكتور">
           <h3 className="flex flex-wrap justify-between gap-2 text-sm font-bold text-slate-700"><span>محاضرات وملفات {course.nameAr}</span><span className="text-pink-600">{files.length} ملفات</span></h3>
@@ -70,29 +157,53 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
         <section className="lecture-viewer min-w-0 lg:col-span-8 space-y-4" aria-label="الملف ومذاكرته">
           {selectedFile && <div className="rounded-2xl border border-pink-200 bg-white p-4"><p className="text-xs font-bold text-pink-600 mb-1">بتذاكري دلوقتي ملف:</p><h3 className="text-base font-bold text-slate-800">{selectedFile.title}</h3></div>}
           {selectedFile && <div className="course-tabs flex items-stretch p-1.5 glass-card rounded-2xl border border-pink-200" aria-label="أقسام الملف">
-            {tabs.map(([id, label, Icon]) => <button type="button" key={id} onClick={() => setActiveTab(id)} aria-pressed={activeTab === id} className={`flex-1 min-w-0 rounded-xl py-2.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 ${activeTab === id ? 'bg-pink-500 text-white shadow-sm' : 'text-slate-600 hover:bg-pink-50'}`}><Icon className="h-4 w-4" /><span>{label}</span></button>)}
+            {tabs.map(([id, label, Icon]) => (
+              <button 
+                type="button" 
+                key={id} 
+                onClick={() => handleTabClick(id)} 
+                aria-pressed={activeTab === id} 
+                className={`flex-1 min-w-0 rounded-xl py-2.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all ${
+                  activeTab === id ? 'bg-pink-500 text-white shadow-sm' : 'text-slate-600 hover:bg-pink-50'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{label}</span>
+              </button>
+            ))}
           </div>}
           {(!selectedFile || activeTab === 'file') && <PdfViewer key={selectedFile?.id || 'empty'} lecture={selectedFile} doctorName={course.nameAr} isSplitView={isSplitView} onToggleSplitView={onToggleSplitView} />}
           {selectedFile && activeTab === 'study' && <div key={selectedFile.id} className="space-y-5">
             <div className="glass-card rounded-2xl p-4 sm:p-6 border border-pink-200"><h4 className="font-bold text-pink-700 flex items-center gap-2 mb-3"><BookOpen className="h-4 w-4" />ملخص الملف</h4>{study?.summary ? <FormattedMessage text={study.summary} /> : <p className="text-sm text-slate-500">لم يُضف ملخص لهذا الملف بعد.</p>}{study?.sourceNote && <p className="text-xs text-slate-400 mt-4 border-t border-pink-100 pt-3">{study.sourceNote}</p>}</div>
             <FlashcardsView key={selectedFile.id} flashcards={cards} summaries={study.summaries} onEarnPoints={onEarnPoints} />
           </div>}
-          {selectedFile && activeTab === 'quiz' && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-gradient-to-r from-pink-50 via-rose-50 to-purple-50 border border-pink-200 shadow-xs">
-                <div className="text-xs sm:text-sm text-slate-700">
-                  <span className="font-black text-pink-700 block sm:inline ml-1">جاهزة لتجربة الامتحان الشامل والمخصص؟ 🎓</span>
-                  تقدري تفتحي قاعة الامتحانات المخصصة مع خيارات الوقت ومود التدريب ومود الامتحان الحقيقي!
-                </div>
+          {selectedFile && activeTab === 'exam' && (
+            <div className="glass-card rounded-3xl p-6 sm:p-10 border border-pink-200 text-center shadow-md space-y-6">
+              <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-pink-500 via-rose-500 to-purple-600 flex items-center justify-center text-white mx-auto shadow-md shadow-pink-200 animate-pulse">
+                <Award className="w-8 h-8" />
+              </div>
+              <div className="space-y-1">
+                <span className="text-xs font-bold text-pink-600 bg-pink-100 px-3 py-1 rounded-full">
+                  قاعة الامتحانات المخصصة 🌸
+                </span>
+                <h3 className="text-xl sm:text-2xl font-black text-slate-800">
+                  قاعة امتحانات {course.nameAr}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto">
+                  امتحان شامل أو مخصص لمحاضرة {selectedFile.title} • يتضمن مود التدريب والمراجعة الفورية، ومود الامتحان الحقيقي مع شريط وصول سريع للأرقام.
+                </p>
+              </div>
+
+              <div className="pt-2">
                 <button
                   type="button"
                   onClick={() => setIsExamOpen(true)}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-600 text-white text-xs font-bold shadow-sm hover:opacity-95 transition-all"
+                  className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white font-black text-sm sm:text-base shadow-lg shadow-pink-200 hover:shadow-xl hover:opacity-95 transition-all inline-flex items-center gap-2"
                 >
-                  دخول قاعة امتحانات {course.nameAr} 📝
+                  <Award className="w-5 h-5" />
+                  <span>دخول قاعة الامتحان واختيار المود الآن 🚀</span>
                 </button>
               </div>
-              <QuizView key={selectedFile.id} questions={questions} courseTitle={`${course.nameAr} — ${selectedFile.title}`} onEarnPoints={onEarnPoints} onAskChatbot={onAskChatbot} />
             </div>
           )}
         </section>
