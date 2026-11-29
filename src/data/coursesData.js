@@ -1,7 +1,20 @@
 import { FILE_STUDY_DATA } from './fileStudyData.js';
 
 export const DRIVE_ROOT_URL = 'https://drive.google.com/drive/folders/15b0VKYlSgRRBl6UUZw0RDMezVEVBUkPm';
-export const CATALOG_REVISION = 'drive-doctors-2026-11-29-v1';
+export const CATALOG_REVISION = 'drive-doctors-2026-11-29-v2';
+
+// PDF entry built the same way as the hand-written entries below.
+function driveFile(doctorId, id, title, fileName, sizeBytes) {
+  return {
+    id: `drive-${id}`, driveFileId: id, source: 'google-drive', doctorId, title, fileName,
+    mimeType: 'application/pdf', fileType: 'PDF', kind: 'lecture',
+    url: `https://drive.google.com/file/d/${id}/view?usp=drivesdk`,
+    viewUrl: `https://drive.google.com/file/d/${id}/view?usp=drivesdk`,
+    previewUrl: `https://drive.google.com/file/d/${id}/preview`,
+    downloadUrl: `https://drive.google.com/uc?export=download&id=${id}`,
+    date: '2026-11-29', sizeBytes
+  };
+}
 
 // Names and ownership follow the source folders, including empty doctor folders.
 const DRIVE_DOCTORS = [
@@ -20,7 +33,9 @@ const DRIVE_DOCTORS = [
         "driveFolderUrl": "https://drive.google.com/drive/folders/1w0Q7iPTjuqOpnClW4Zgn5Xk8jOHoOxDJ"
       }
     ],
-    "lectures": [],
+    "lectures": [
+      driveFile('doc-aburia', '1_a0IDsAfMHFc3TrSM45VtYaYgC-jiqxr', 'رنين الكربون-13 (13C NMR) — المراجعة النهائية', 'Carbon-13 final.pdf', 2217402)
+    ],
     "summaries": [],
     "flashcards": [],
     "questions": []
@@ -321,7 +336,13 @@ const DRIVE_DOCTORS = [
         "driveFolderUrl": "https://drive.google.com/drive/folders/1z10AtussnSum8t4g3OBQijbHYw2pBfjo"
       }
     ],
-    "lectures": [],
+    "lectures": [
+      driveFile('doc-fandij', '1HkLSRkdUg_JsZGuOGqwIVfJgLNLi6Lct', 'التعرف الطيفي على المركبات العضوية — IHD وIR وMS وNMR', '11.3 Spectroscopic Identification of Organic compounds (3).pdf', 9116509),
+      driveFile('doc-fandij', '1Sp7eQt_6s06hvT3QseDsZaSFCGRMSuIo', 'تحليل المجموعات الوظيفية — الطرق الكلاسيكية والطيفية', 'Functional Group Analysis - Weebly hishamezzat.weebly.pdf', 2797979),
+      driveFile('doc-fandij', '1D9PH4iFpEJZszKfNJjxv_-GqfjUlVGRY', 'التحليل الكمي للعناصر — النيتروجين والهالوجينات والكبريت', 'Quantitative Element analysis .pdf', 376571),
+      driveFile('doc-fandij', '1Q6Zz16tVt0TMKbn1O4ExYToHsD2SD3or', 'التقدير الكمي لمجموعة الهيدروكسيل OH — فوجل', 'quantitative oh .pdf', 418764),
+      driveFile('doc-fandij', '1DrJQ1ultDsJQZcKw-KzwlMGDlizMwrDx', 'تعيين التركيب البنائي للمركبات العضوية — الفصل والتحليل والاختبارات', 'vdocuments.mx_structural-determination-of-organic-compounds-5696e8e371022.pdf', 10010392)
+    ],
     "summaries": [],
     "flashcards": [],
     "questions": []

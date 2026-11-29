@@ -20,8 +20,8 @@ import { INITIAL_REWARDS } from './data/rewardsData.js';
 import { LOVE_MESSAGES } from './data/loveMessagesData.js';
 import { mergeDoctorCatalog } from './services/catalogService.js';
 
-const STORAGE_KEY_COURSES = "shery_study_doctors_v1";
-const LEGACY_STORAGE_KEY_COURSES = "shery_study_courses_v1";
+const STORAGE_KEY_COURSES = "shery_study_doctors_v2";
+const LEGACY_STORAGE_KEY_COURSES = "shery_study_doctors_v1";
 const STORAGE_KEY_POINTS = "shery_study_points_v2";
 const STORAGE_KEY_POINTS_RESET = "shery_study_points_last_reset_v2";
 const LEGACY_STORAGE_KEY_POINTS = "shery_study_points_v1";
