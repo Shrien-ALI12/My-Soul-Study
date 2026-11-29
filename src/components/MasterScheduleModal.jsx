@@ -23,98 +23,8 @@ function getLegacySlotId(time = '') {
 }
 
 const INITIAL_SCHEDULE = {
-  lectures: [
-    {
-      id: "lec-1",
-      day: "الأحد",
-      slotId: "slot-2",
-      time: "10:00 ص - 12:00 م",
-      courseCode: "Chm 617",
-      courseName: "كيمياء عضوية فراغية وميكانيكا التفاعلات",
-      doctor: "أ.د/ علي عبدالمعبود & أ.د/ هاني إبراهيم",
-      location: "مدرج د/ مصطفى مشرفة",
-      notes: "مراجعة قواعد CIP وميكانيزمات الإضافة الفراغية",
-      color: "bg-rose-50 border-rose-300 text-rose-900"
-    },
-    {
-      id: "lec-2",
-      day: "الإثنين",
-      slotId: "slot-2",
-      time: "12:00 م - 02:00 م",
-      courseCode: "Chm 613",
-      courseName: "كيمياء عضوية فيزيائية متقدمة",
-      doctor: "أ.د/ محاسن أمين & أ.د/ محمد سيد يعقوب",
-      location: "قاعة الدراسات العليا 2",
-      notes: "محاضرة معادلة هاميت والـ LFER",
-      color: "bg-pink-50 border-pink-300 text-pink-900"
-    },
-    {
-      id: "lec-3",
-      day: "الثلاثاء",
-      slotId: "slot-1",
-      time: "10:00 ص - 01:00 م",
-      courseCode: "Chm 615",
-      courseName: "كيمياء عضوية عملية متقدمة",
-      doctor: "أ.د/ عبدالله الصاوي، د/ عبدالمتعال، د/ عمرو",
-      location: "معمل الدراسات العليا المتقدم",
-      notes: "تجارب الفصل الكروماتوجرافي والـ inert atmosphere",
-      color: "bg-emerald-50 border-emerald-300 text-emerald-900"
-    },
-    {
-      id: "lec-4",
-      day: "الأربعاء",
-      slotId: "slot-1",
-      time: "09:00 ص - 11:00 ص",
-      courseCode: "Chm 619",
-      courseName: "كيمياء عضوية تحليلية",
-      doctor: "أ.د/ وجدي فنديج & أ.د/ محمد أبو ريا",
-      location: "مدرج 4 علوم كيمياء",
-      notes: "تفسير أطياف 1H-NMR و 13C-NMR و 2D-COSY",
-      color: "bg-purple-50 border-purple-300 text-purple-900"
-    },
-    {
-      id: "lec-5",
-      day: "الخميس",
-      slotId: "slot-2",
-      time: "11:00 ص - 01:00 م",
-      courseCode: "Chm 621",
-      courseName: "كيمياء عضوية تطبيقية متقدمة",
-      doctor: "أ.د/ محمد حلمي & أ.د/ محمد حسين",
-      location: "قاعة السيمينار الرئيسية",
-      notes: "تطبيقات البوليمرات والتحفيز الصناعي",
-      color: "bg-amber-50 border-amber-300 text-amber-900"
-    },
-    {
-      id: "lec-6",
-      day: "السبت",
-      slotId: "slot-3",
-      time: "01:00 م - 03:00 م",
-      courseCode: "Chm 629",
-      courseName: "موضوعات مختارة في الكيمياء العضوية (1)",
-      doctor: "أ.د/ عبدالفتاح فاضل & أ.م/ أمل محمد",
-      location: "قاعة المحاضرات 1",
-      notes: "أبحاث التخليق غير المتماثل (Asymmetric Synthesis)",
-      color: "bg-teal-50 border-teal-300 text-teal-900"
-    }
-  ],
-  exams: [
-    {
-      id: "ex-1",
-      title: "امتحان منتصف الفصل (Midterm) - كيمياء فراغية Chm 617",
-      date: "2026-12-15",
-      time: "10:00 ص",
-      location: "مدرج الكلية الرئيسي",
-      notes: "التركيز على ميكانيزمات Diels-Alder وحسابات الـ %ee"
-    },
-    {
-      id: "ex-2",
-      title: "تسليم تقرير الكيمياء العضوية العملية Chm 615",
-      date: "2026-12-22",
-      time: "12:00 م",
-      location: "معمل الكيمياء المتقدمة",
-      notes: "تسليم كراسة تجارب الـ Schlenk line ونسب النواتج"
-    }
-  ]
+  lectures: [],
+  exams: []
 };
 
 export default function MasterScheduleModal({ isOpen, onClose, courses = [] }) {
@@ -126,13 +36,13 @@ export default function MasterScheduleModal({ isOpen, onClose, courses = [] }) {
         if (!saved) continue;
         let parsed;
         try { parsed = JSON.parse(saved); } catch { continue; }
-        if (!Array.isArray(parsed?.lectures) || !Array.isArray(parsed?.exams) ||
-            !parsed.lectures.every(lecture => lecture && typeof lecture === 'object') ||
-            !parsed.exams.every(exam => exam && typeof exam === 'object')) continue;
-        return reconcileScheduleDoctors(key.endsWith('_v1') ? {
-          ...parsed,
-          lectures: parsed.lectures.map(lecture => ({ ...lecture, slotId: lecture.slotId || getLegacySlotId(lecture.time) }))
-        } : parsed);
+        if (!Array.isArray(parsed?.lectures) || !Array.isArray(parsed?.exams)) continue;
+        const cleanedLectures = parsed.lectures
+          .filter(l => l && typeof l === 'object' && !['lec-1', 'lec-2', 'lec-3', 'lec-4', 'lec-5', 'lec-6'].includes(l.id))
+          .map(lecture => ({ ...lecture, slotId: lecture.slotId || getLegacySlotId(lecture.time) }));
+        const cleanedExams = parsed.exams
+          .filter(e => e && typeof e === 'object' && !['ex-1', 'ex-2'].includes(e.id));
+        return reconcileScheduleDoctors({ lectures: cleanedLectures, exams: cleanedExams });
       }
       return reconcileScheduleDoctors(INITIAL_SCHEDULE);
     } catch {
@@ -661,28 +571,38 @@ export default function MasterScheduleModal({ isOpen, onClose, courses = [] }) {
 
             {/* Exams list */}
             <div className="space-y-3">
-              {scheduleData.exams.map((ex) => (
-                <div key={ex.id} className="p-4 rounded-2xl bg-white border border-pink-200 shadow-2xs flex items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-lg bg-rose-500 text-white text-xs font-bold">
-                        {ex.date}
-                      </span>
-                      {ex.time && <span className="text-xs font-bold text-pink-600">{ex.time}</span>}
-                    </div>
-                    <h4 className="text-sm font-bold text-slate-800">{ex.title}</h4>
-                    {ex.location && <div className="text-xs text-slate-500">📍 {ex.location}</div>}
-                    {ex.notes && <div className="text-xs text-slate-400 italic">📌 {ex.notes}</div>}
-                  </div>
-                  <button
-                    onClick={() => handleDeleteExam(ex.id)}
-                    className="p-2 text-slate-300 hover:text-rose-600"
-                    title="حذف"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+              {scheduleData.exams.length === 0 ? (
+                <div className="p-8 text-center text-slate-400 bg-pink-50/40 rounded-2xl border border-pink-100">
+                  <Calendar className="w-10 h-10 text-pink-300 mx-auto mb-2" />
+                  <h4 className="text-sm font-bold text-slate-700">لا توجد مواعيد امتحانات مسجلة حالياً</h4>
+                  <p className="text-xs text-slate-400 mt-1">
+                    تقدري تضيفي مواعيد امتحانات الميدتيرم والعملي والفاينال بمجرد ما يعلنها القسم يا شيري! 🌸
+                  </p>
                 </div>
-              ))}
+              ) : (
+                scheduleData.exams.map((ex) => (
+                  <div key={ex.id} className="p-4 rounded-2xl bg-white border border-pink-200 shadow-2xs flex items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-rose-500 text-white text-xs font-bold">
+                          {ex.date}
+                        </span>
+                        {ex.time && <span className="text-xs font-bold text-pink-600">{ex.time}</span>}
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-800">{ex.title}</h4>
+                      {ex.location && <div className="text-xs text-slate-500">📍 {ex.location}</div>}
+                      {ex.notes && <div className="text-xs text-slate-400 italic">📌 {ex.notes}</div>}
+                    </div>
+                    <button
+                      onClick={() => handleDeleteExam(ex.id)}
+                      className="p-2 text-slate-300 hover:text-rose-600"
+                      title="حذف"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         )}

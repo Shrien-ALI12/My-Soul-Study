@@ -27,56 +27,8 @@ const STORAGE_KEY_REWARDS = "shery_study_rewards_v1";
 const STORAGE_KEY_NOTES = "shery_study_notes_v1";
 const STORAGE_KEY_VOICE_NOTES = "shery_study_voice_notes_v1";
 
-const INITIAL_NOTES = [
-  {
-    id: "note-1",
-    title: "القواعد الذهبية لتعيين الـ R والـ S في الكيمياء الفراغية ⬡",
-    content: `1. رتبي المجاميع حسب العدد الذري CIP Rules من 1 إلى 4.
-2. لو الهيدروجين أو المجموعة رقم 4 في الخلف (┄ Dashed):
-   • مع عقارب الساعة = (R) Rectus
-   • عكس عقارب الساعة = (S) Sinister
-3. لو المجموعة رقم 4 في الأمام (▲ Solid Wedge):
-   • امشي عادي خالص واعكسي الناتج النهائي (R تبقى S، و S تبقى R)! 😉`,
-    courseId: "doc-ibrahim",
-    fileId: "1W7WydbxG1DF6_r98Sb_nreFj1lOt1i40",
-    courseCode: "د/ هاني",
-    date: "اليوم"
-  },
-  {
-    id: "note-2",
-    title: "أهم إشارات الـ 1H-NMR التي لا تخلو من امتحان 📊",
-    content: `• بروتون الألدهيد (-CHO): إشارة حادة عند 9.0 - 10.0 ppm
-• بروتون الحمض الكربوكسيلي (-COOH): إشارة عريضة فوق 11.0 - 12.0 ppm
-• بروتونات الحلقة العطرية (Aromatic): بين 6.8 - 8.5 ppm
-• قاعدة الانقسام: n + 1 (حيث n عدد البروتونات المجاورة غير المتكافئة).`,
-    courseId: "general",
-    courseCode: "مراجعة عامة",
-    date: "اليوم"
-  }
-];
-
-const INITIAL_VOICE_NOTES = [
-  {
-    id: "vn-1",
-    title: "رسالة الصباح والتشجيع من طارق 🌸",
-    category: "صباح الخير والقهوة",
-    audioUrl: null,
-    previewText: "صباح الخير يا شيري يا روحي، قومي اشربي قهوتك وركزي النهاردة، حلم الماجستير خطوة بخطوة وإحنا سوا دايماً! ❤️",
-    durationText: "0:25",
-    durationSeconds: 20,
-    date: "اليوم"
-  },
-  {
-    id: "vn-2",
-    title: "كلمة طمأنينة لما المذاكرة تضغطك 💆‍♀️",
-    category: "تشجيع ودعم",
-    audioUrl: null,
-    previewText: "هدي أعصابك يا دكتورة المستقبل، مفيش أي امتحان ولا دكتور يهمك.. افردي وشك الجميل، طارق فخور بيكي في كل لحظة! 💕",
-    durationText: "0:30",
-    durationSeconds: 25,
-    date: "اليوم"
-  }
-];
+const INITIAL_NOTES = [];
+const INITIAL_VOICE_NOTES = [];
 
 export default function App() {
   // Load state from localStorage or initial seed
@@ -110,7 +62,13 @@ export default function App() {
   const [notes, setNotes] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_NOTES);
-      return saved ? JSON.parse(saved) : INITIAL_NOTES;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.filter(n => n?.id !== 'note-1' && n?.id !== 'note-2');
+        }
+      }
+      return INITIAL_NOTES;
     } catch {
       return INITIAL_NOTES;
     }
@@ -119,7 +77,13 @@ export default function App() {
   const [voiceNotes, setVoiceNotes] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_VOICE_NOTES);
-      return saved ? JSON.parse(saved) : INITIAL_VOICE_NOTES;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.filter(v => v?.id !== 'vn-1' && v?.id !== 'vn-2');
+        }
+      }
+      return INITIAL_VOICE_NOTES;
     } catch {
       return INITIAL_VOICE_NOTES;
     }
