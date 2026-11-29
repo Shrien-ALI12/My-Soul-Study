@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowRight, FileText, HelpCircle, Sparkles, ExternalLink, BookOpen, Award } from 'lucide-react';
+import { ArrowRight, FileText, HelpCircle, Sparkles, ExternalLink, BookOpen, Award, Camera, CheckCircle2 } from 'lucide-react';
 import PdfViewer from './PdfViewer.jsx';
 import FlashcardsView from './FlashcardsView.jsx';
 import QuizView from './QuizView.jsx';
 import FormattedMessage from './FormattedMessage.jsx';
 import DoctorExamModal from './DoctorExamModal.jsx';
+import DoctorEssayExamModal from './DoctorEssayExamModal.jsx';
 import { getFileResource } from '../services/fileResources.js';
 import { getFileStudy } from '../services/catalogService.js';
 
@@ -13,6 +14,7 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
   const [selectedId, setSelectedId] = useState(files[0]?.id || null);
   const [activeTab, setActiveTab] = useState('file');
   const [isExamOpen, setIsExamOpen] = useState(Boolean(autoOpenExam));
+  const [isEssayExamOpen, setIsEssayExamOpen] = useState(false);
 
   useEffect(() => {
     if (autoOpenExam) {
@@ -31,14 +33,14 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
     ['exam', 'قاعة الامتحانات 📝', Award]
   ];
 
+  const isHanyDoctor = course.id === 'doc-hany' || course.nameAr.includes('هاني');
+
   const handleTabClick = (tabId) => {
     setActiveTab(tabId);
-    if (tabId === 'exam') {
+    if (tabId === 'exam' && !isHanyDoctor) {
       setIsExamOpen(true);
     }
   };
-
-  const isHanyDoctor = course.id === 'doc-hany' || course.nameAr.includes('هاني');
 
   return (
     <div className="min-w-0 space-y-5">
@@ -178,32 +180,90 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
             <FlashcardsView key={selectedFile.id} flashcards={cards} summaries={study.summaries} onEarnPoints={onEarnPoints} />
           </div>}
           {selectedFile && activeTab === 'exam' && (
-            <div className="glass-card rounded-3xl p-6 sm:p-10 border border-pink-200 text-center shadow-md space-y-6">
-              <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-pink-500 via-rose-500 to-purple-600 flex items-center justify-center text-white mx-auto shadow-md shadow-pink-200 animate-pulse">
-                <Award className="w-8 h-8" />
-              </div>
-              <div className="space-y-1">
+            <div className="glass-card rounded-3xl p-5 sm:p-8 border border-pink-200 shadow-md space-y-6">
+              <div className="text-center space-y-1">
                 <span className="text-xs font-bold text-pink-600 bg-pink-100 px-3 py-1 rounded-full">
-                  قاعة الامتحانات المخصصة 🌸
+                  قاعات الامتحانات المتخصصة 🌸
                 </span>
                 <h3 className="text-xl sm:text-2xl font-black text-slate-800">
                   قاعة امتحانات {course.nameAr}
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto">
-                  امتحان شامل أو مخصص لمحاضرة {selectedFile.title} • يتضمن مود التدريب والمراجعة الفورية، ومود الامتحان الحقيقي مع شريط وصول سريع للأرقام.
+                  اختاري نوع الامتحان المناسب لمذاكرتك لمحاضرة {selectedFile.title}:
                 </p>
               </div>
 
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsExamOpen(true)}
-                  className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white font-black text-sm sm:text-base shadow-lg shadow-pink-200 hover:shadow-xl hover:opacity-95 transition-all inline-flex items-center gap-2"
-                >
-                  <Award className="w-5 h-5" />
-                  <span>دخول قاعة الامتحان واختيار المود الآن 🚀</span>
-                </button>
-              </div>
+              {isHanyDoctor ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 max-w-4xl mx-auto text-right">
+                  {/* Option 1: 100 MCQs */}
+                  <div className="p-5 rounded-3xl bg-white border-2 border-pink-100 hover:border-pink-300 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-4">
+                    <div className="space-y-2">
+                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-600 text-white flex items-center justify-center shadow-xs">
+                        <Award className="w-6 h-6" />
+                      </div>
+                      <span className="inline-block text-[11px] font-bold text-pink-700 bg-pink-50 px-2.5 py-0.5 rounded-lg border border-pink-100">
+                        100 سؤال اختيار من متعدد
+                      </span>
+                      <h4 className="text-base font-black text-slate-800">
+                        امتحان الـ 100 MCQ الشامل 🏆
+                      </h4>
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        يغطي كل سلايدات المحاضرة • يتضمن مود التدريب الفوري، مود الامتحان المؤقت، وشريط وصول سريع للـ 100 سؤال.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsExamOpen(true)}
+                      className="w-full py-3 rounded-2xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-pink-200 transition-all flex items-center justify-center gap-2"
+                    >
+                      <Award className="w-4 h-4" />
+                      <span>دخول قاعة الـ 100 MCQ 🚀</span>
+                    </button>
+                  </div>
+
+                  {/* Option 2: 30 Essay & Mechanisms with AI Camera Grading */}
+                  <div className="p-5 rounded-3xl bg-gradient-to-br from-purple-50/70 via-pink-50/50 to-white border-2 border-purple-200 hover:border-purple-400 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-4 relative overflow-hidden">
+                    <div className="absolute top-3 left-3">
+                      <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 text-white text-[10px] font-black shadow-xs">
+                        حصري • تصحيح ذكي 📸
+                      </span>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-purple-600 to-pink-600 text-white flex items-center justify-center shadow-xs">
+                        <Camera className="w-6 h-6" />
+                      </div>
+                      <span className="inline-block text-[11px] font-bold text-purple-700 bg-purple-100/70 px-2.5 py-0.5 rounded-lg border border-purple-200">
+                        30 سؤال مقالي وميكانيزم
+                      </span>
+                      <h4 className="text-base font-black text-slate-800">
+                        امتحان المقالي والورقة والقلم ✍️🔬
+                      </h4>
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        صوّري حلك بالورقة والقلم أو اكتبي نصياً • الذكاء الاصطناعي بيصحح الرسوم والميكانيزمات حسب نموذج د. هاني مع ميزان الـ 5 درجات ورسائل طارق 💖.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsEssayExamOpen(true)}
+                      className="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-600 via-rose-600 to-pink-600 hover:opacity-95 text-white font-bold text-xs sm:text-sm shadow-md shadow-purple-200 transition-all flex items-center justify-center gap-2"
+                    >
+                      <Camera className="w-4 h-4" />
+                      <span>دخول قاعة المقالي والتصحيح بالكاميرا 📸✨</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsExamOpen(true)}
+                    className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white font-black text-sm sm:text-base shadow-lg shadow-pink-200 hover:shadow-xl hover:opacity-95 transition-all inline-flex items-center gap-2"
+                  >
+                    <Award className="w-5 h-5" />
+                    <span>دخول قاعة الامتحان واختيار المود الآن 🚀</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </section>
@@ -213,6 +273,13 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
         isOpen={isExamOpen}
         onClose={() => setIsExamOpen(false)}
         doctor={course}
+        onEarnPoints={onEarnPoints}
+        onAskChatbot={onAskChatbot}
+      />
+
+      <DoctorEssayExamModal
+        isOpen={isEssayExamOpen}
+        onClose={() => setIsEssayExamOpen(false)}
         onEarnPoints={onEarnPoints}
         onAskChatbot={onAskChatbot}
       />

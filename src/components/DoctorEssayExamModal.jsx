@@ -1,0 +1,696 @@
+import React, { useState, useRef } from 'react';
+import confetti from 'canvas-confetti';
+import { 
+  X, Sparkles, Award, Camera, Upload, Trash2, CheckCircle2, XCircle, 
+  ChevronRight, ChevronLeft, ArrowRight, ArrowLeft, RotateCcw, Heart, 
+  Eye, FileText, Check, Bot, AlertCircle, HelpCircle, BookOpen
+} from 'lucide-react';
+import { HANY_STEREO_ESSAY_QUESTIONS } from '../data/hanyStereoEssayQuestions.js';
+import { gradeEssayAnswer } from '../services/essayGradingService.js';
+import ChemicalDiagram from './ChemicalDiagram.jsx';
+
+export default function DoctorEssayExamModal({ isOpen, onClose, onEarnPoints, onAskChatbot }) {
+  if (!isOpen) return null;
+
+  const questions = HANY_STEREO_ESSAY_QUESTIONS;
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const currentQ = questions[currentIndex];
+
+  // User input states per question: { [questionNumber]: { text: string, imageBase64: string, imageMime: string, imageName: string } }
+  const [userSubmissions, setUserSubmissions] = useState({});
+  // Evaluation results per question: { [questionNumber]: { awardedMarks, percentage, pointsBreakdown, tarekFeedback, strengths, improvements } }
+  const [evaluations, setEvaluations] = useState({});
+  // Input mode: 'camera' | 'text'
+  const [inputMode, setInputMode] = useState('camera');
+  // Loading state
+  const [isGrading, setIsGrading] = useState(false);
+  const [gradeError, setGradeError] = useState(null);
+  // Show model answer toggle
+  const [showModelAnswer, setShowModelAnswer] = useState(false);
+  // Overall report view
+  const [showReport, setShowReport] = useState(false);
+
+  const fileInputRef = useRef(null);
+
+  const currentSubmission = userSubmissions[currentQ.question_number] || { text: '', imageBase64: null, imageMime: 'image/jpeg', imageName: '' };
+  const currentEval = evaluations[currentQ.question_number] || null;
+
+  // Handle image upload / camera capture
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+      alert('حجم الصورة كبير جداً، يرجى اختيار صورة أقل من 10 ميجابايت.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const base64String = event.target.result;
+      setUserSubmissions(prev => ({
+        ...prev,
+        [currentQ.question_number]: {
+          ...prev[currentQ.question_number],
+          imageBase64: base64String,
+          imageMime: file.type || 'image/jpeg',
+          imageName: file.name || 'paper_solution.jpg'
+        }
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveImage = () => {
+    setUserSubmissions(prev => ({
+      ...prev,
+      [currentQ.question_number]: {
+        ...prev[currentQ.question_number],
+        imageBase64: null,
+        imageName: ''
+      }
+    }));
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleTextChange = (text) => {
+    setUserSubmissions(prev => ({
+      ...prev,
+      [currentQ.question_number]: {
+        ...prev[currentQ.question_number],
+        text
+      }
+    }));
+  };
+
+  // Perform AI Grading
+  const handleGrade = async () => {
+    if (!currentSubmission.text?.trim() && !currentSubmission.imageBase64) {
+      alert('يا دكتورة شيرين، اكتبي إجابتك أو صوّري الورقة الأول عشان نقدر نصححها! 🌸');
+      return;
+    }
+
+    setIsGrading(true);
+    setGradeError(null);
+
+    try {
+      const result = await gradeEssayAnswer({
+        question: currentQ,
+        studentText: currentSubmission.text,
+        imageBase64: currentSubmission.imageBase64,
+        imageMime: currentSubmission.imageMime
+      });
+
+      setEvaluations(prev => ({
+        ...prev,
+        [currentQ.question_number]: result
+      }));
+
+      // Reward points
+      if (onEarnPoints && result.awardedMarks) {
+        const points = Math.round(result.awardedMarks * 20); // 5 marks = 100 points
+        onEarnPoints(points);
+      }
+
+      // Confetti celebration if 4 or above!
+      if (result.awardedMarks >= 4) {
+        confetti({
+          particleCount: 70,
+          spread: 60,
+          origin: { y: 0.6 }
+        });
+      }
+    } catch (err) {
+      console.error('Grading error:', err);
+      setGradeError(err.message || 'حدث خطأ أثناء التصحيح، يرجى المحاولة مرة أخرى.');
+    } finally {
+      setIsGrading(false);
+    }
+  };
+
+  // Calculated overall stats
+  const gradedQuestionsCount = Object.keys(evaluations).length;
+  const totalMarksEarned = Object.values(evaluations).reduce((sum, ev) => sum + (ev.awardedMarks || 0), 0);
+  const totalMaxMarks = questions.length * 5; // 150 marks
+  const overallPercentage = gradedQuestionsCount > 0 ? Math.round((totalMarksEarned / (gradedQuestionsCount * 5)) * 100) : 0;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/80 backdrop-blur-md overflow-hidden">
+      <div className="relative w-full max-w-5xl h-[95vh] sm:h-[90vh] bg-white rounded-3xl shadow-2xl flex flex-col border border-pink-200 overflow-hidden">
+        
+        {/* Header */}
+        <header className="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-pink-600 via-rose-600 to-purple-700 text-white flex items-center justify-between shrink-0 shadow-sm">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-xl shrink-0">
+              ✍️
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-black tracking-tight">
+                  امتحان الأسئلة المقالية والميكانيزمات 🔬
+                </h2>
+                <span className="hidden sm:inline-block text-[11px] font-bold bg-white/20 px-2.5 py-0.5 rounded-full">
+                  د. هاني إبراهيم • Stereochemistry
+                </span>
+              </div>
+              <p className="text-[11px] sm:text-xs text-pink-100 flex items-center gap-1">
+                <span>30 سؤال مقالي مع التصحيح الذكي بالكاميرا ونموذج الإجابة</span>
+                <span>• حبيبك طارق 💍</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowReport(!showReport)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                showReport ? 'bg-white text-purple-700' : 'bg-white/20 hover:bg-white/30 text-white'
+              }`}
+            >
+              <Award className="w-4 h-4" />
+              <span className="hidden sm:inline">تقرير النتيجة</span> ({gradedQuestionsCount}/30)
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-xl bg-white/10 hover:bg-white/25 text-white transition-colors"
+              title="إغلاق"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </header>
+
+        {/* Question Selector Ribbon */}
+        <div className="px-3 sm:px-6 py-2.5 bg-slate-50 border-b border-pink-100 overflow-x-auto scrollbar-thin flex items-center gap-1.5 shrink-0">
+          <span className="text-xs font-bold text-slate-500 ml-2 shrink-0">الأسئلة:</span>
+          {questions.map((q, idx) => {
+            const isCurrent = idx === currentIndex;
+            const ev = evaluations[q.question_number];
+            const hasSub = userSubmissions[q.question_number]?.text || userSubmissions[q.question_number]?.imageBase64;
+            
+            let btnClass = 'bg-white text-slate-700 border-slate-200 hover:border-pink-300';
+            if (ev) {
+              if (ev.awardedMarks >= 4) btnClass = 'bg-emerald-500 text-white border-emerald-600 shadow-xs';
+              else if (ev.awardedMarks >= 2.5) btnClass = 'bg-blue-500 text-white border-blue-600 shadow-xs';
+              else btnClass = 'bg-rose-500 text-white border-rose-600 shadow-xs';
+            } else if (hasSub) {
+              btnClass = 'bg-amber-100 text-amber-800 border-amber-300';
+            }
+
+            return (
+              <button
+                key={q.question_number}
+                type="button"
+                onClick={() => {
+                  setCurrentIndex(idx);
+                  setShowReport(false);
+                  setShowModelAnswer(false);
+                }}
+                className={`min-w-8 h-8 px-2 rounded-lg text-xs font-bold border transition-all flex items-center justify-center shrink-0 ${btnClass} ${
+                  isCurrent ? 'ring-2 ring-pink-500 scale-105 font-black z-10' : ''
+                }`}
+                title={`سؤال ${q.question_number}: ${q.topic}`}
+              >
+                {q.question_number}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Main Content Area */}
+        {showReport ? (
+          /* Overall Exam Performance Report */
+          <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-6">
+            <div className="text-center max-w-xl mx-auto space-y-2">
+              <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-pink-500 via-rose-500 to-purple-600 flex items-center justify-center text-white mx-auto shadow-md shadow-pink-200">
+                <Award className="w-8 h-8" />
+              </div>
+              <h3 className="text-xl sm:text-2xl font-black text-slate-800">
+                تقرير أداء الأسئلة المقالية 🌸
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-500">
+                نتائج تصحيح الدكتور طارق والذكاء الاصطناعي لأسئلة تمهيدي ماجستير الكيمياء العضوية
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl mx-auto">
+              <div className="p-4 rounded-2xl bg-pink-50 border border-pink-200 text-center">
+                <span className="block text-xs font-bold text-pink-600 mb-1">الأسئلة المصححة</span>
+                <span className="text-2xl font-black text-slate-800">{gradedQuestionsCount} <span className="text-xs text-slate-400">/ 30</span></span>
+              </div>
+              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center">
+                <span className="block text-xs font-bold text-emerald-600 mb-1">الدرجات المحصلة</span>
+                <span className="text-2xl font-black text-emerald-700">{totalMarksEarned.toFixed(1)} <span className="text-xs text-slate-400">/ {gradedQuestionsCount * 5}</span></span>
+              </div>
+              <div className="p-4 rounded-2xl bg-purple-50 border border-purple-200 text-center">
+                <span className="block text-xs font-bold text-purple-600 mb-1">النسبة المئوية</span>
+                <span className="text-2xl font-black text-purple-700">%{overallPercentage}</span>
+              </div>
+              <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-center">
+                <span className="block text-xs font-bold text-rose-600 mb-1">تقييم طارق</span>
+                <span className="text-sm font-black text-rose-700">
+                  {overallPercentage >= 85 ? 'امتياز يا فخر قلبي 💍' : overallPercentage >= 70 ? 'جيد جداً يا روحي 💖' : 'محتاجة مراجعة سريعة 🌸'}
+                </span>
+              </div>
+            </div>
+
+            <div className="max-w-3xl mx-auto space-y-3">
+              <h4 className="font-bold text-sm text-slate-700">تفاصيل كل سؤال:</h4>
+              <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
+                {questions.map((q) => {
+                  const ev = evaluations[q.question_number];
+                  return (
+                    <div 
+                      key={q.question_number} 
+                      onClick={() => {
+                        setCurrentIndex(q.question_number - 1);
+                        setShowReport(false);
+                      }}
+                      className="p-3.5 hover:bg-pink-50/50 cursor-pointer flex items-center justify-between transition-colors"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="w-7 h-7 rounded-lg bg-pink-100 text-pink-700 font-bold text-xs flex items-center justify-center shrink-0">
+                          {q.question_number}
+                        </span>
+                        <div>
+                          <p className="text-xs sm:text-sm font-bold text-slate-800 line-clamp-1">{q.question_ar}</p>
+                          <span className="text-[10px] text-slate-400">{q.topic} • ص {q.ideal_answer.source_page}</span>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-left">
+                        {ev ? (
+                          <span className={`inline-block px-2.5 py-1 rounded-lg text-xs font-bold ${
+                            ev.awardedMarks >= 4 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                          }`}>
+                            {ev.awardedMarks} / 5 درجات
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400">لم يُصحح بعد</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* Active Question Interface */
+          <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
+            
+            {/* Left/Main Column: Question details & Submission */}
+            <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-4 border-b md:border-b-0 md:border-l border-pink-100">
+              
+              {/* Question Header Card */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-pink-50/80 via-white to-purple-50/60 border border-pink-200 space-y-2.5 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-1 rounded-xl bg-pink-600 text-white text-xs font-black">
+                      سؤال {currentQ.question_number} من 30
+                    </span>
+                    <span className="px-2.5 py-1 rounded-xl bg-purple-100 text-purple-700 text-xs font-bold">
+                      {currentQ.topic}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-[11px]">
+                      ص {currentQ.ideal_answer?.source_page}
+                    </span>
+                  </div>
+                  <span className="text-xs font-black text-pink-700 bg-pink-100/80 px-2.5 py-1 rounded-xl">
+                    الدرجة: {currentQ.max_marks} درجات
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  <h3 className="text-base sm:text-lg font-black text-slate-800 leading-relaxed">
+                    {currentQ.question_ar}
+                  </h3>
+                  <p className="text-xs text-slate-500 font-mono italic">
+                    {currentQ.question_en}
+                  </p>
+                </div>
+              </div>
+
+              {/* Input Mode Selector */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <span>✍️ طريقة تسليم الإجابة:</span>
+                  </span>
+                  <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setInputMode('camera')}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                        inputMode === 'camera' ? 'bg-white text-pink-600 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>تصوير الورقة والقلم 📸</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInputMode('text')}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                        inputMode === 'text' ? 'bg-white text-purple-600 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>كتابة نصية ✍️</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Camera / Photo Upload Mode */}
+                {inputMode === 'camera' && (
+                  <div className="space-y-3">
+                    {currentSubmission.imageBase64 ? (
+                      <div className="relative rounded-2xl border-2 border-pink-200 overflow-hidden bg-slate-900/5 p-3 flex flex-col items-center">
+                        <img 
+                          src={currentSubmission.imageBase64} 
+                          alt="حل الورقة والقلم" 
+                          className="max-h-64 sm:max-h-80 w-auto rounded-xl object-contain shadow-sm"
+                        />
+                        <div className="mt-2.5 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleRemoveImage}
+                            className="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>حذف الصورة وإعادة التصوير</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="border-2 border-dashed border-pink-300 rounded-2xl p-6 sm:p-8 bg-pink-50/40 text-center space-y-3 hover:bg-pink-50/70 transition-all">
+                        <div className="w-12 h-12 rounded-2xl bg-pink-100 text-pink-600 flex items-center justify-center mx-auto shadow-xs">
+                          <Camera className="w-6 h-6" />
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-sm font-bold text-slate-800">
+                            صوّري حلك بالورقة والقلم أو ارفعي الصورة من جهازك 🌸
+                          </p>
+                          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                            الذكاء الاصطناعي بيقرأ الرسوم الفراغية (Fischer, Newman, Wedge-Dash) وخط يدك ويصحح كل خطوة بالتفصيل!
+                          </p>
+                        </div>
+                        <div className="pt-2 flex items-center justify-center gap-3">
+                          <label className="cursor-pointer px-4 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs shadow-md shadow-pink-200 transition-all inline-flex items-center gap-2">
+                            <Camera className="w-4 h-4" />
+                            <span>التقاط صورة بالكاميرا أو اختيار ملف</span>
+                            <input 
+                              ref={fileInputRef}
+                              type="file" 
+                              accept="image/*" 
+                              capture="environment"
+                              onChange={handleImageChange}
+                              className="hidden" 
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Additional Notes with photo */}
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-600">
+                        ملاحظة أو تعليق إضافي مع الصورة (اختياري):
+                      </label>
+                      <input
+                        type="text"
+                        value={currentSubmission.text}
+                        onChange={(e) => handleTextChange(e.target.value)}
+                        placeholder="مثال: ركزي على مسقط نيومان الثاني في التوضيح..."
+                        className="w-full px-3.5 py-2 text-xs rounded-xl border border-pink-200 focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Text Only Mode */}
+                {inputMode === 'text' && (
+                  <div className="space-y-2">
+                    <textarea
+                      rows={6}
+                      value={currentSubmission.text}
+                      onChange={(e) => handleTextChange(e.target.value)}
+                      placeholder="اكتبي إجابتك هنا يا دكتورة شيرين بالتفصيل (خطوات الحل، التعليل، القواعد المتبعة مثل CIP وترتيب الأولويات)..."
+                      className="w-full p-3.5 text-xs sm:text-sm rounded-2xl border border-pink-200 focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white leading-relaxed resize-none"
+                    />
+                    <p className="text-[10px] text-slate-400 flex items-center gap-1">
+                      <span>💡 نصيحة: يمكنك الكتابة بالعربي أو الإنجليزي أو دمج الرموز الكيميائية بحرية.</span>
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={handleGrade}
+                  disabled={isGrading}
+                  className={`px-5 py-3 rounded-2xl font-black text-xs sm:text-sm shadow-md transition-all flex items-center gap-2 ${
+                    isGrading 
+                      ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                      : 'bg-gradient-to-r from-pink-600 via-rose-600 to-purple-600 text-white shadow-pink-200 hover:shadow-lg hover:opacity-95'
+                  }`}
+                >
+                  {isGrading ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span>طارق والذكاء الاصطناعي بيصححوا الورقة... ⏳</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4" />
+                      <span>{currentEval ? 'إعادة التصحيح والتقييم 🤖' : 'تصحيح الإجابة بالذكاء الاصطناعي 🤖✨'}</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowModelAnswer(!showModelAnswer)}
+                  className="px-4 py-2.5 rounded-xl border border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>{showModelAnswer ? 'إخفاء نموذج الإجابة الرسمي' : 'عرض نموذج الإجابة والميكانيزم 🧪'}</span>
+                </button>
+              </div>
+
+              {gradeError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{gradeError}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Right Column: AI Grading Results & Model Answer */}
+            <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-4 bg-slate-50/70">
+              
+              {/* If Graded: Show Evaluation Card */}
+              {currentEval && (
+                <div className="space-y-4">
+                  {/* Score Banner */}
+                  <div className="p-4 rounded-2xl bg-white border border-pink-200 shadow-xs flex items-center justify-between">
+                    <div>
+                      <span className="text-[11px] font-bold text-slate-500">الدرجة المستحقة في السؤال:</span>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-2xl font-black text-pink-700">{currentEval.awardedMarks}</span>
+                        <span className="text-xs font-bold text-slate-400">/ 5 درجات</span>
+                        <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                          %{currentEval.percentage}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="w-12 h-12 rounded-2xl bg-pink-100 flex items-center justify-center text-pink-600">
+                      {currentEval.awardedMarks >= 4 ? '🌟' : currentEval.awardedMarks >= 2.5 ? '👍' : '📖'}
+                    </div>
+                  </div>
+
+                  {/* Tarek's Romantic Message */}
+                  {currentEval.tarekFeedback && (
+                    <div className="p-4 rounded-2xl bg-gradient-to-br from-pink-50 via-rose-50 to-purple-50 border border-pink-200 shadow-xs space-y-2">
+                      <div className="flex items-center gap-2 text-xs font-black text-pink-700">
+                        <Heart className="w-4 h-4 fill-pink-500 text-pink-500" />
+                        <span>رسالة حب وتشجيع من طارق 💖:</span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
+                        "{currentEval.tarekFeedback}"
+                      </p>
+                      <div className="text-left">
+                        <span className="text-[10px] font-bold text-pink-600">حبيبك ومهندسك طارق 💍</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Rubric Points Checklist */}
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                      <span>📋 ميزان الدرجات الخمس (Rubric):</span>
+                    </h4>
+                    <div className="space-y-2">
+                      {currentEval.pointsBreakdown?.map((pt, i) => (
+                        <div 
+                          key={i} 
+                          className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 transition-all ${
+                            pt.earned 
+                              ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900' 
+                              : 'bg-rose-50/60 border-rose-200 text-rose-900'
+                          }`}
+                        >
+                          <div className="shrink-0 mt-0.5">
+                            {pt.earned ? (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                            ) : (
+                              <XCircle className="w-4 h-4 text-rose-500" />
+                            )}
+                          </div>
+                          <div className="space-y-0.5 flex-1">
+                            <span className="font-bold">{pt.pointText}</span>
+                            {pt.note && (
+                              <p className="text-[11px] opacity-80 leading-relaxed">
+                                {pt.note}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Strengths & Improvements */}
+                  {(currentEval.strengths?.length > 0 || currentEval.improvements?.length > 0) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {currentEval.strengths?.length > 0 && (
+                        <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1">
+                          <span className="text-[11px] font-bold text-emerald-800">نقاط القوة والإتقان:</span>
+                          <ul className="text-[10px] text-emerald-700 space-y-0.5">
+                            {currentEval.strengths.map((str, idx) => (
+                              <li key={idx}>• {str}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {currentEval.improvements?.length > 0 && (
+                        <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
+                          <span className="text-[11px] font-bold text-amber-800">نصائح للتحسين:</span>
+                          <ul className="text-[10px] text-amber-700 space-y-0.5">
+                            {currentEval.improvements.map((imp, idx) => (
+                              <li key={idx}>• {imp}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Model Answer (Always available or toggled) */}
+              {(showModelAnswer || !currentEval) && (
+                <div className="space-y-3 p-4 sm:p-5 rounded-2xl bg-white border border-purple-200 shadow-xs">
+                  <div className="flex items-center gap-2 text-xs font-bold text-purple-700 border-b border-purple-100 pb-2">
+                    <BookOpen className="w-4 h-4" />
+                    <span>نموذج الإجابة الرسمي من محاضرات د. هاني:</span>
+                  </div>
+
+                  {/* Key Rubric Points */}
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold text-slate-600">المعايير الخمسة المطلوبة للإجابة النموذجية:</span>
+                    <ol className="text-xs space-y-1 text-slate-700 pr-4 list-decimal">
+                      {currentQ.ideal_answer?.key_points?.map((pt, idx) => (
+                        <li key={idx} className="leading-relaxed">{pt}</li>
+                      ))}
+                    </ol>
+                  </div>
+
+                  {/* Official Explanation */}
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1.5 leading-relaxed">
+                    <span className="font-bold text-slate-800 block">الشرح والتفاصيل:</span>
+                    <p className="whitespace-pre-line font-mono text-[11px]">{currentQ.ideal_answer?.explanation}</p>
+                  </div>
+
+                  {/* Render Visual Mechanism/Diagram if available */}
+                  {currentQ.ideal_answer?.diagram_type && (
+                    <div className="pt-2">
+                      <ChemicalDiagram type={currentQ.ideal_answer.diagram_type} />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Bot consultation shortcut */}
+              {onAskChatbot && (
+                <div className="p-3 rounded-xl bg-pink-50 border border-pink-200 flex items-center justify-between text-xs">
+                  <div className="flex items-center gap-2 text-pink-800">
+                    <Bot className="w-4 h-4 text-pink-600" />
+                    <span>عايزة تسألي شات بوت الكيمياء عن السؤال ده؟</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onAskChatbot(`اشرح لي بالتفصيل إجابة سؤال د. هاني: ${currentQ.question_ar}`);
+                      onClose();
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-pink-600 text-white font-bold hover:bg-pink-700 transition-colors"
+                  >
+                    اسألي الشات بوت 🤖
+                  </button>
+                </div>
+              )}
+            </div>
+
+          </div>
+        )}
+
+        {/* Footer Navigation */}
+        <footer className="px-4 sm:px-6 py-3 bg-white border-t border-pink-100 flex items-center justify-between shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              if (currentIndex > 0) {
+                setCurrentIndex(currentIndex - 1);
+                setShowModelAnswer(false);
+              }
+            }}
+            disabled={currentIndex === 0}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all ${
+              currentIndex === 0 
+                ? 'opacity-40 border-slate-200 text-slate-400 cursor-not-allowed'
+                : 'border-pink-200 text-slate-700 hover:bg-pink-50'
+            }`}
+          >
+            <ArrowRight className="w-4 h-4" />
+            <span>السؤال السابق</span>
+          </button>
+
+          <span className="text-xs font-bold text-slate-500">
+            {currentIndex + 1} / {questions.length}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (currentIndex < questions.length - 1) {
+                setCurrentIndex(currentIndex + 1);
+                setShowModelAnswer(false);
+              } else {
+                setShowReport(true);
+              }
+            }}
+            className="px-5 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm shadow-pink-200 transition-all"
+          >
+            <span>{currentIndex === questions.length - 1 ? 'عرض التقرير النهائي 📊' : 'السؤال التالي'}</span>
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+        </footer>
+
+      </div>
+    </div>
+  );
+}
