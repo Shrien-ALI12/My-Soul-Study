@@ -21,13 +21,13 @@ export default function LoveGateModal({ isOpen, onUnlock }) {
     if (isVerifying || isSuccess) return;
     setIsVerifying(true);setErrorMsg('');
     try {
-      const result = await authorizeVisitor(nicknameInput.trim());
+      const devInfo = getDeviceInfo();
+      const result = await authorizeVisitor(nicknameInput.trim(), { deviceInfo: devInfo });
       const role = result.visitor.role;
       const label = role === 'tarek' ? 'الباشمهندس طارق' : 'دكتورة شيرين';
       setVisitorIdentity({ role, label, color: role === 'tarek' ? 'red' : 'green' });
       setIsSuccess(true);
       setWelcomeText(role === 'tarek' ? 'أهلاً بيك يا باشمهندس طارق! 👑❤️' : 'أهلاً بروح قلب طارق يا شيري! 💍🌸 ربنا يوفقك في مذاكرتك.');
-      notifySheryLogin({ role, label, deviceInfo: getDeviceInfo(), location: result.location });
       confetti({ particleCount: 60, spread: 65, colors: ['#ec4899', '#10b981', '#fb7185'] });
       setTimeout(() => onUnlock(role), 800);
     } catch (error) { setErrorMsg(error.message || 'تعذر تسجيل الدخول؛ حاولي مرة أخرى.'); }

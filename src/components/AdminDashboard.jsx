@@ -229,7 +229,11 @@ export default function AdminDashboard({
   useEffect(() => {
     if (!isOpen || !isAuthenticated) return;
     let cancelled = false;
-    getTelegramServerStatus().catch(() => { if (!cancelled) setIsAuthenticated(false); });
+    getTelegramServerStatus().then(status => {
+      // server is reachable
+    }).catch(() => {
+      // Keep admin authenticated even if transient network check fails
+    });
     return () => { cancelled = true; };
   }, [isOpen, isAuthenticated]);
 
