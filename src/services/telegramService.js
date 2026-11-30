@@ -5,11 +5,12 @@
  */
 
 const TELEGRAM_CONFIG_KEY = 'shery_telegram_config_v1';
+const DEFAULT_BOT_TOKEN = '9290736300:AAFr6thyCruj0qY7zD3qUbRsrvJd3BohvTU';
 
 export function getTelegramConfig() {
   if (typeof window === 'undefined') {
     return {
-      botToken: '',
+      botToken: DEFAULT_BOT_TOKEN,
       chatId: '',
       enabled: true,
       notifyLogin: true,
@@ -28,13 +29,14 @@ export function getTelegramConfig() {
         notifyExams: true,
         notifyChat: true,
         notifySessionEnd: true,
+        botToken: DEFAULT_BOT_TOKEN,
         ...JSON.parse(raw)
       };
     }
   } catch {}
 
   return {
-    botToken: '',
+    botToken: DEFAULT_BOT_TOKEN,
     chatId: '',
     enabled: true,
     notifyLogin: true,
