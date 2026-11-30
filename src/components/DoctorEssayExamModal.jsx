@@ -8,7 +8,7 @@ import {
 import { HANY_STEREO_ESSAY_QUESTIONS } from '../data/hanyStereoEssayQuestions.js';
 import { gradeEssayAnswer } from '../services/essayGradingService.js';
 import { sendAutomaticExamReport } from '../services/emailService.js';
-import { notifyExamCompleted } from '../services/telegramService.js';
+import { notifyExamCompleted, trackActivity } from '../services/telegramService.js';
 import ChemicalDiagram from './ChemicalDiagram.jsx';
 
 export default function DoctorEssayExamModal({ 
@@ -53,6 +53,7 @@ export default function DoctorEssayExamModal({
   const [showReport, setShowReport] = useState(false);
 
   const fileInputRef = useRef(null);
+  const lastReportRef = useRef(null);
 
   const currentSubmission = userSubmissions[questionKey] || { text: '', imageBase64: null, imageMime: 'image/jpeg', imageName: '' };
   const currentEval = evaluations[questionKey] || null;
@@ -131,6 +132,7 @@ export default function DoctorEssayExamModal({
         imageMime: currentSubmission.imageMime
       });
 
+      trackActivity('essay_answer', { doctor: doctor?.nameAr, question: currentQ.question_ar, text: currentSubmission.text, attachment: currentSubmission.imageName || null, evaluation: result });
       setEvaluations(prev => ({
         ...prev,
         [questionKey]: result
@@ -749,15 +751,17 @@ export default function DoctorEssayExamModal({
                 setShowReport(true);
                 // Dispatch auto report email
                 try {
-                  if (gradedQuestionsCount > 0) {
-                    sendAutomaticExamReport({
+                  const signature = JSON.stringify(evaluations);
+                  if (gradedQuestionsCount > 0 && signature !== lastReportRef.current) {
+                    lastReportRef.current = signature;
+                    void sendAutomaticExamReport({
                       doctorName: doctor?.nameAr || 'الكيمياء العضوية',
                       examTitle: title || 'امتحان الأسئلة المقالية والميكانيزمات',
                       examType: 'أسئلة مقالية وميكانيزمات (ورقة وقلم)',
                       score: totalMarksEarned.toFixed(1),
                       maxMarks: gradedQuestionsCount * 5,
                       percentage: overallPercentage
-                    });
+                    }).catch(() => {});
 
                     // Dispatch instant push notification to Tarek's Telegram
                     notifyExamCompleted({

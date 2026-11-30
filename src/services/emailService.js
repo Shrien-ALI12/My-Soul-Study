@@ -1,3 +1,4 @@
+import { trackActivity } from './telegramService.js';
 /**
  * Email Service for Shery's World
  * Dispatches automated study reports and custom platform messages to Dr. Shireen (shrieenabdella@gmail.com).
@@ -11,7 +12,6 @@ export const DEFAULT_EMAIL_CONFIG = {
   targetEmail: 'shrieenabdella@gmail.com',
   tarekEmail: '',
   autoExamReports: true,
-  resendApiKey: '',
   fromName: 'منظومة ماجستير شيرين 🌸'
 };
 
@@ -19,7 +19,10 @@ export function getEmailConfig() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY_CONFIG);
     if (saved) {
-      return { ...DEFAULT_EMAIL_CONFIG, ...JSON.parse(saved) };
+      const config = { ...DEFAULT_EMAIL_CONFIG, ...JSON.parse(saved) };
+      delete config.resendApiKey;
+      localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(config));
+      return config;
     }
   } catch (e) {
     console.error('Error reading email config:', e);
@@ -30,6 +33,7 @@ export function getEmailConfig() {
 export function saveEmailConfig(newConfig) {
   try {
     const merged = { ...getEmailConfig(), ...newConfig };
+    delete merged.resendApiKey;
     localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(merged));
     return merged;
   } catch (e) {
@@ -69,6 +73,9 @@ function addSentEmailLog(logEntry) {
  * Builds a luxurious, responsive HTML email template
  * Designed to look like an official, automated platform notification
  */
+export function escapeEmailText(value) { return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+export function emailTextToHtml(value) { return escapeEmailText(value).replace(/\n/g, '<br>'); }
+
 export function buildSystemEmailHtml({
   title = 'إشعار أكاديمي من المنظومة',
   subtitle = 'تمهيدي ماجستير الكيمياء العضوية • كلية العلوم',
@@ -78,6 +85,8 @@ export function buildSystemEmailHtml({
   customNote = '',
   badge = 'إشعار صادر عن منظومة المتابعة الذكية'
 }) {
+  title = escapeEmailText(title);subtitle = escapeEmailText(subtitle);headline = escapeEmailText(headline);customNote = escapeEmailText(customNote);badge = escapeEmailText(badge);
+  if (stats) stats = Object.fromEntries(Object.entries(stats).map(([key, value]) => [key, escapeEmailText(value)]));
   return `
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -270,6 +279,13 @@ export function buildSystemEmailHtml({
   `.trim();
 }
 
+export async function getEmailServerStatus() {
+  const response = await fetch('/api/send-email', { credentials: 'same-origin', signal: AbortSignal.timeout(10000) });
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || 'تعذر فحص إعدادات الإيميل.');
+  return data;
+}
+
 /**
  * Dispatches an email via the serverless API endpoint
  */
@@ -291,7 +307,7 @@ export async function sendEmail({
     html: html,
     text: text || '',
     fromName: fromName || config.fromName || 'منظومة ماجستير شيرين 🌸',
-    resendApiKey: config.resendApiKey
+    type
   };
 
   try {
@@ -304,10 +320,11 @@ export async function sendEmail({
     });
 
     const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || "لم يتم تأكيد إرسال الإيميل.");
 
     const logEntry = {
       type: type,
-      recipient: recipient,
+      recipient: data.recipients?.[0] || recipient,
       subject: payload.subject,
       success: Boolean(data.success),
       provider: data.provider || 'unknown',
@@ -315,6 +332,7 @@ export async function sendEmail({
     };
 
     addSentEmailLog(logEntry);
+    trackActivity("action", { action: "email_sent", subject: payload.subject, recipient: data.recipients?.[0] || recipient, type });
     return data;
   } catch (err) {
     console.error('Failed to send email via API:', err);
@@ -354,7 +372,7 @@ export async function sendAutomaticExamReport({
     : 'عاش يا دكتورة قلبي.. تقييم خطوة جديدة في المذاكرة! 🌸';
 
   const messageHtml = `
-    رصدت منظومة المتابعة الذكية إنهاءك لاختبار <strong>${examTitle}</strong> في مادة <strong>${doctorName}</strong> بنجاح.<br>
+    رصدت منظومة المتابعة الذكية إنهاءك لاختبار <strong>${escapeEmailText(examTitle)}</strong> في مادة <strong>${escapeEmailText(doctorName)}</strong> بنجاح.<br>
     النسبة المحققة: <strong>%${percentage}</strong> بمجموع درجات <strong>${score} من ${maxMarks}</strong>.<br>
     استمري بهذا الشغف والتركيز، خطوة تلو الأخرى نحو رسالة الماجستير بتفوق!
   `;
@@ -398,7 +416,7 @@ export async function sendCustomSystemMessage({
   const html = buildSystemEmailHtml({
     title: emailSubject,
     headline: headline,
-    messageHtml: messageText.replace(/\n/g, '<br>'),
+    messageHtml: emailTextToHtml(messageText),
     badge: badge
   });
 

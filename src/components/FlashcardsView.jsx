@@ -1,3 +1,4 @@
+import { trackActivity } from '../services/telegramService.js';
 import React, { useState } from 'react';
 import { RotateCw, ChevronRight, ChevronLeft, Sparkles, CheckCircle2, Bookmark, Lightbulb, BookOpen } from 'lucide-react';
 
@@ -23,6 +24,7 @@ export default function FlashcardsView({ flashcards = [], summaries = [], onEarn
   };
 
   const toggleMastered = (cardId) => {
+    trackActivity("action", { action: "flashcard_mastered", cardId, front: currentCard?.front, mastered: !masteredCards.has(cardId) });
     if (!masteredCards.has(cardId)) onEarnPoints?.(15);
     setMasteredCards((prev) => {
       const next = new Set(prev);

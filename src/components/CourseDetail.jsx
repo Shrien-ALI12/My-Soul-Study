@@ -1,3 +1,4 @@
+import { trackActivity } from '../services/telegramService.js';
 import React, { useState, useEffect } from 'react';
 import { ArrowRight, FileText, HelpCircle, Sparkles, ExternalLink, BookOpen, Award, Camera, CheckCircle2 } from 'lucide-react';
 import PdfViewer from './PdfViewer.jsx';
@@ -26,7 +27,7 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
   const study = getFileStudy(course, selectedFile);
   const questions = study?.questions || [];
   const cards = study?.flashcards || [];
-  useEffect(() => { onLectureChange?.(selectedFile); }, [selectedFile, onLectureChange]);
+  useEffect(() => { onLectureChange?.(selectedFile); if (selectedFile) trackActivity("file_view", { doctor: course.nameAr, file: selectedFile.title, fileId: selectedFile.id, url: selectedFile.viewUrl || selectedFile.url || (selectedFile.pdfUrl?.startsWith("http") ? selectedFile.pdfUrl : undefined) }); }, [selectedFile, onLectureChange]);
   const selectFile = file => { setSelectedId(file.id); setActiveTab('file'); };
   const tabs = [
     ['file', 'عرض الملف', FileText],

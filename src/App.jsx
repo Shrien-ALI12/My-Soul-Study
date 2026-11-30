@@ -21,6 +21,7 @@ import { INITIAL_COURSES } from './data/coursesData.js';
 import { INITIAL_REWARDS } from './data/rewardsData.js';
 import { LOVE_MESSAGES } from './data/loveMessagesData.js';
 import { mergeDoctorCatalog } from './services/catalogService.js';
+import { trackActivity } from './services/telegramService.js';
 import { initSessionTracker } from './services/activityTracker.js';
 import { getPreferredTheme, applyTheme } from './services/themeService.js';
 
@@ -203,11 +204,18 @@ export default function App() {
     };
   }, [hasOverlay]);
 
+  useEffect(() => {
+    const requireLogin = () => setIsGateOpen(true);
+    window.addEventListener('shery:auth-required', requireLogin);
+    return () => window.removeEventListener('shery:auth-required', requireLogin);
+  }, []);
+
   // Silently track visits and session duration for Eng. Tarek
   useEffect(() => {
+    if (isGateOpen) return;
     const cleanup = initSessionTracker();
     return () => cleanup?.();
-  }, []);
+  }, [isGateOpen]);
 
   // Sync state to localStorage
   useEffect(() => {
@@ -292,10 +300,12 @@ export default function App() {
 
   // Points handlers
   const handleEarnPoints = (amount) => {
+    trackActivity("points", { earned: amount });
     setPoints((prev) => prev + amount);
   };
 
   const handleManualResetPoints = () => {
+    trackActivity("points", { action: "reset" });
     const now = Date.now();
     setPoints(0);
     localStorage.setItem(STORAGE_KEY_POINTS, '0');
@@ -304,6 +314,7 @@ export default function App() {
   };
 
   const handleClaimReward = (rewardId, cost) => {
+    trackActivity("points", { action: "redeem", rewardId, cost });
     setPoints((prev) => Math.max(0, prev - cost));
     setRewards((prev) =>
       prev.map((r) => (r.id === rewardId ? { ...r, claimed: true } : r))
@@ -312,6 +323,7 @@ export default function App() {
 
   // Notes handlers
   const handleAddNote = (newNote) => {
+    trackActivity("note", { action: "add", note: newNote });
     setNotes((prev) => [newNote, ...prev]);
   };
 
@@ -344,6 +356,7 @@ export default function App() {
 
   // Admin content handlers
   const handleAddLecture = (courseId, lecture) => {
+    trackActivity("action", { action: "file_added", doctorId: courseId, file: lecture });
     setCourses((prev) =>
       prev.map((c) => {
         if (c.id === courseId) {
@@ -360,6 +373,7 @@ export default function App() {
   };
 
   const handleAddQuestions = (courseId, newQuestions) => {
+    trackActivity("action", { action: "questions_added", doctorId: courseId, questions: newQuestions });
     setCourses((prev) =>
       prev.map((c) => {
         if (c.id === courseId) {
@@ -376,6 +390,7 @@ export default function App() {
   };
 
   const handleAddSummary = (courseId, summary) => {
+    trackActivity("action", { action: "summary_added", doctorId: courseId, summary });
     setCourses((prev) =>
       prev.map((c) => {
         if (c.id === courseId) {
@@ -392,6 +407,7 @@ export default function App() {
   };
 
   const handleAddFlashcard = (courseId, flashcard) => {
+    trackActivity("action", { action: "flashcard_added", doctorId: courseId, flashcard });
     setCourses((prev) =>
       prev.map((c) => {
         if (c.id === courseId) {
@@ -707,7 +723,6 @@ export default function App() {
         onUnlock={() => {
           sessionStorage.setItem('shery_study_gate_unlocked', 'true');
           setIsGateOpen(false);
-          initSessionTracker();
         }}
       />
 

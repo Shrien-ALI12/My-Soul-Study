@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import { 
   X, Sparkles, Award, Clock, CheckCircle2, XCircle, 
@@ -9,7 +9,7 @@ import {
 import { getFileStudy } from '../services/catalogService.js';
 import { HANY_STEREO_ESSAY_QUESTIONS } from '../data/hanyStereoEssayQuestions.js';
 import { sendAutomaticExamReport } from '../services/emailService.js';
-import { notifyExamCompleted } from '../services/telegramService.js';
+import { notifyExamCompleted, trackActivity } from '../services/telegramService.js';
 import FormattedMessage from './FormattedMessage.jsx';
 import DoctorEssayExamModal from './DoctorEssayExamModal.jsx';
 
@@ -29,6 +29,7 @@ export default function DoctorExamModal({
   // Question Type: 'mcq' | 'essay'
   const [questionType, setQuestionType] = useState(initialQuestionType || 'mcq');
   // Exam Configuration State
+  const reportSentRef = useRef(false);
   const [examState, setExamState] = useState('config'); // 'config' | 'running' | 'result'
   const [selectedLectureScope, setSelectedLectureScope] = useState(initialLectureId || 'all'); // 'all' or lecture.id
   const [examMode, setExamMode] = useState('practice'); // 'practice' (instant feedback) | 'real' (grade at end)
@@ -146,6 +147,7 @@ export default function DoctorExamModal({
     setFlagged({});
     setInstantChecked({});
     setSecondsElapsed(0);
+    reportSentRef.current = false;
     setExamState('running');
   };
 
@@ -155,6 +157,7 @@ export default function DoctorExamModal({
     if (examMode === 'practice' && instantChecked[currentIndex]) {
       return; // already checked in practice mode
     }
+    trackActivity("exam_answer", { doctor: doctor?.nameAr, question: currentQ?.question, selected: currentQ?.options?.[optIndex], questionIndex: currentIndex + 1, mode: examMode });
     setAnswers(prev => ({ ...prev, [currentIndex]: optIndex }));
 
     if (examMode === 'practice') {
@@ -171,6 +174,8 @@ export default function DoctorExamModal({
   };
 
   const handleFinishExam = () => {
+    if (reportSentRef.current) return;
+    reportSentRef.current = true;
     let correctCount = 0;
     activeQuestions.forEach((q, idx) => {
       if (answers[idx] === q.correctAnswer) {
@@ -185,14 +190,14 @@ export default function DoctorExamModal({
     // Automatically dispatch performance report to Dr. Shireen's email
     try {
       const percent = Math.round((correctCount / activeQuestions.length) * 100);
-      sendAutomaticExamReport({
+      void sendAutomaticExamReport({
         doctorName: doctor?.nameAr || 'الكيمياء العضوية',
         examTitle: selectedLectureScope === 'all' ? 'امتحان شامل' : (lectures.find(l => l.id === selectedLectureScope)?.title || 'امتحان المحاضرة'),
         examType: 'اختيار من متعدد (MCQ)',
         score: correctCount,
         maxMarks: activeQuestions.length,
         percentage: percent
-      });
+      }).catch(() => {});
 
       // Automatically dispatch instant push notification to Tarek's Telegram
       notifyExamCompleted({
@@ -201,7 +206,8 @@ export default function DoctorExamModal({
         score: correctCount,
         total: activeQuestions.length,
         percentage: percent,
-        examType: 'اختيار من متعدد (MCQ)'
+        examType: 'اختيار من متعدد (MCQ)',
+        answers: activeQuestions.map((q, index) => ({ question: q.question, selected: q.options?.[answers[index]], correct: q.options?.[q.correctAnswer] }))
       });
     } catch (e) {
       console.warn('Auto email dispatch note:', e);

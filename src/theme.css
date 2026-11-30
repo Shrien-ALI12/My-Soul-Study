@@ -3,9 +3,9 @@
 :root {
   color-scheme: light;
   --page: #fff7fa;
-  --surface: #ffffff;
-  --surface-muted: #f8f5f8;
-  --surface-raised: #f1edf3;
+  --surface: #ffffff; --surface-rgb: 255, 255, 255;
+  --surface-muted: #f8f5f8; --surface-muted-rgb: 248, 245, 248;
+  --surface-raised: #f1edf3; --surface-raised-rgb: 241, 237, 243;
   --nav-surface: #fffafdeF;
   --ink: #1e293b;
   --ink-secondary: #334155;
@@ -17,12 +17,12 @@
   --diagram-ink: #334155;
   --diagram-muted: #64748b;
   --focus: #be185d;
-  --pink-tint: #fff0f7; --pink-soft: #fce0ed; --pink-ink: #9d174d; --pink-strong: #9d174d; --pink-hover: #831843; --pink-outline: #fce0ed;
-  --rose-tint: #fff1f2; --rose-soft: #ffe1e6; --rose-ink: #9f1239; --rose-strong: #9f1239; --rose-hover: #881337; --rose-outline: #ffe1e6;
-  --purple-tint: #faf5ff; --purple-soft: #f0e6ff; --purple-ink: #6b21a8; --purple-strong: #7e22ce; --purple-hover: #581c87; --purple-outline: #f0e6ff;
-  --emerald-tint: #ecfdf5; --emerald-soft: #d1fae5; --emerald-ink: #065f46; --emerald-strong: #047857; --emerald-hover: #064e3b; --emerald-outline: #d1fae5;
-  --teal-tint: #f0fdfa; --teal-soft: #ccfbf1; --teal-ink: #115e59; --teal-strong: #0f766e; --teal-hover: #134e4a; --teal-outline: #ccfbf1;
-  --amber-tint: #fffbeb; --amber-soft: #fef3c7; --amber-ink: #92400e; --amber-strong: #b45309; --amber-hover: #78350f; --amber-outline: #fef3c7;
+  --pink-tint: #fff0f7; --pink-tint-rgb: 255, 240, 247; --pink-soft: #fce0ed; --pink-soft-rgb: 252, 224, 237; --pink-ink: #9d174d; --pink-strong: #9d174d; --pink-hover: #831843; --pink-outline: #fce0ed;
+  --rose-tint: #fff1f2; --rose-tint-rgb: 255, 241, 242; --rose-soft: #ffe1e6; --rose-soft-rgb: 255, 225, 230; --rose-ink: #9f1239; --rose-strong: #9f1239; --rose-hover: #881337; --rose-outline: #ffe1e6;
+  --purple-tint: #faf5ff; --purple-tint-rgb: 250, 245, 255; --purple-soft: #f0e6ff; --purple-soft-rgb: 240, 230, 255; --purple-ink: #6b21a8; --purple-strong: #7e22ce; --purple-hover: #581c87; --purple-outline: #f0e6ff;
+  --emerald-tint: #ecfdf5; --emerald-tint-rgb: 236, 253, 245; --emerald-soft: #d1fae5; --emerald-soft-rgb: 209, 250, 229; --emerald-ink: #065f46; --emerald-strong: #047857; --emerald-hover: #064e3b; --emerald-outline: #d1fae5;
+  --teal-tint: #f0fdfa; --teal-soft: #ccfbf1; --teal-soft-rgb: 204, 251, 241; --teal-ink: #115e59; --teal-strong: #0f766e; --teal-hover: #134e4a; --teal-outline: #ccfbf1;
+  --amber-tint: #fffbeb; --amber-tint-rgb: 255, 251, 235; --amber-soft: #fef3c7; --amber-ink: #92400e; --amber-strong: #b45309; --amber-hover: #78350f; --amber-outline: #fef3c7;
   --yellow-tint: #fefce8; --yellow-soft: #fef9c3; --yellow-ink: #854d0e; --yellow-strong: #a16207; --yellow-hover: #713f12; --yellow-outline: #fef9c3;
   --blue-tint: #eff6ff; --blue-soft: #dbeafe; --blue-ink: #1e40af; --blue-strong: #1d4ed8; --blue-hover: #1e3a8a; --blue-outline: #dbeafe;
   --indigo-tint: #eef2ff; --indigo-soft: #e0e7ff; --indigo-ink: #3730a3; --indigo-strong: #4338ca; --indigo-hover: #312e81; --indigo-outline: #e0e7ff;
@@ -32,9 +32,9 @@
 html.dark {
   color-scheme: dark;
   --page: #0b1020;
-  --surface: #151e30;
-  --surface-muted: #1b263a;
-  --surface-raised: #243149;
+  --surface: #151e30; --surface-rgb: 21, 30, 48;
+  --surface-muted: #1b263a; --surface-muted-rgb: 27, 38, 58;
+  --surface-raised: #243149; --surface-raised-rgb: 36, 49, 73;
   --nav-surface: #101828f5;
   --ink: #f1f5f9;
   --ink-secondary: #dce4f0;
@@ -46,17 +46,17 @@ html.dark {
   --diagram-ink: #e2e8f0;
   --diagram-muted: #aebed3;
   --focus: #f9a8d4;
-  --pink-tint: #2c1c30; --pink-soft: color-mix(in srgb, #2c1c30 75%, #475569); --pink-ink: #f9a8d4; --pink-outline: #73415e;
-  --rose-tint: #301d29; --rose-soft: color-mix(in srgb, #301d29 75%, #475569); --rose-ink: #fda4af; --rose-outline: #79424f;
-  --purple-tint: #261e3c; --purple-soft: color-mix(in srgb, #261e3c 75%, #475569); --purple-ink: #d8b4fe; --purple-outline: #614b84;
-  --emerald-tint: #112f2c; --emerald-soft: color-mix(in srgb, #112f2c 75%, #475569); --emerald-ink: #6ee7b7; --emerald-outline: #356b5c;
-  --teal-tint: #153137; --teal-soft: color-mix(in srgb, #153137 75%, #475569); --teal-ink: #5eead4; --teal-outline: #356b6b;
-  --amber-tint: #34291c; --amber-soft: color-mix(in srgb, #34291c 75%, #475569); --amber-ink: #fcd34d; --amber-outline: #80653d;
-  --yellow-tint: #322c1c; --yellow-soft: color-mix(in srgb, #322c1c 75%, #475569); --yellow-ink: #fde047; --yellow-outline: #756b34;
-  --blue-tint: #192b43; --blue-soft: color-mix(in srgb, #192b43 75%, #475569); --blue-ink: #93c5fd; --blue-outline: #3e5c85;
-  --indigo-tint: #232641; --indigo-soft: color-mix(in srgb, #232641 75%, #475569); --indigo-ink: #c7d2fe; --indigo-outline: #535e89;
-  --orange-tint: #36251c; --orange-soft: color-mix(in srgb, #36251c 75%, #475569); --orange-ink: #fdba74; --orange-outline: #815438;
-  --red-tint: #351e25; --red-soft: color-mix(in srgb, #351e25 75%, #475569); --red-ink: #fca5a5; --red-outline: #824343;
+  --pink-tint: #2c1c30; --pink-tint-rgb: 44, 28, 48; --pink-soft: #332a3e; --pink-soft-rgb: 51, 42, 62; --pink-ink: #f9a8d4; --pink-outline: #73415e;
+  --rose-tint: #301d29; --rose-tint-rgb: 48, 29, 41; --rose-soft: #362b39; --rose-soft-rgb: 54, 43, 57; --rose-ink: #fda4af; --rose-outline: #79424f;
+  --purple-tint: #261e3c; --purple-tint-rgb: 38, 30, 60; --purple-soft: #2e2c47; --purple-soft-rgb: 46, 44, 71; --purple-ink: #d8b4fe; --purple-outline: #614b84;
+  --emerald-tint: #112f2c; --emerald-tint-rgb: 17, 47, 44; --emerald-soft: #1f393b; --emerald-soft-rgb: 31, 57, 59; --emerald-ink: #6ee7b7; --emerald-outline: #356b5c;
+  --teal-tint: #153137; --teal-soft: #223a44; --teal-soft-rgb: 34, 58, 68; --teal-ink: #5eead4; --teal-outline: #356b6b;
+  --amber-tint: #34291c; --amber-tint-rgb: 52, 41, 28; --amber-soft: #39342f; --amber-ink: #fcd34d; --amber-outline: #80653d;
+  --yellow-tint: #322c1c; --yellow-soft: #37362f; --yellow-ink: #fde047; --yellow-outline: #756b34;
+  --blue-tint: #192b43; --blue-soft: #25364d; --blue-ink: #93c5fd; --blue-outline: #3e5c85;
+  --indigo-tint: #232641; --indigo-soft: #2c324b; --indigo-ink: #c7d2fe; --indigo-outline: #535e89;
+  --orange-tint: #36251c; --orange-soft: #3a312f; --orange-ink: #fdba74; --orange-outline: #815438;
+  --red-tint: #351e25; --red-soft: #3a2c36; --red-ink: #fca5a5; --red-outline: #824343;
 }
 html, body { background-color: var(--page); color: var(--ink); }
 :root .modal-panel, :root .chat-panel, :root .pdf-panel--fullscreen {
@@ -79,93 +79,94 @@ html, body { background-color: var(--page); color: var(--ink); }
 :root :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 ::selection { background: var(--pink-strong); color: #fff; }
 
-/* Existing Tailwind utilities retain their roles, including opacity and hover. */
+/* RGB channels keep alpha colors valid on Safari before color-mix() support.
+   Existing Tailwind utilities retain their roles, including opacity and hover. */
 :root [class~="bg-amber-100"] { background-color: var(--amber-soft); }
 :root [class~="bg-amber-50"],
 :root [class~="hover:bg-amber-50"]:hover { background-color: var(--amber-tint); }
-:root [class~="bg-amber-50/70"] { background-color: color-mix(in srgb, var(--amber-tint) 70%, transparent); }
+:root [class~="bg-amber-50/70"] { background-color: rgba(var(--amber-tint-rgb), 0.7); }
 :root [class~="bg-amber-500"] { background-color: var(--amber-strong); }
 :root [class~="bg-blue-100"] { background-color: var(--blue-soft); }
 :root [class~="bg-blue-500"] { background-color: var(--blue-strong); }
 :root [class~="bg-emerald-100"] { background-color: var(--emerald-soft); }
-:root [class~="bg-emerald-100/60"] { background-color: color-mix(in srgb, var(--emerald-soft) 60%, transparent); }
+:root [class~="bg-emerald-100/60"] { background-color: rgba(var(--emerald-soft-rgb), 0.6); }
 :root [class~="bg-emerald-50"] { background-color: var(--emerald-tint); }
-:root [class~="bg-emerald-50/40"] { background-color: color-mix(in srgb, var(--emerald-tint) 40%, transparent); }
-:root [class~="bg-emerald-50/50"] { background-color: color-mix(in srgb, var(--emerald-tint) 50%, transparent); }
-:root [class~="bg-emerald-50/60"] { background-color: color-mix(in srgb, var(--emerald-tint) 60%, transparent); }
-:root [class~="bg-emerald-50/70"] { background-color: color-mix(in srgb, var(--emerald-tint) 70%, transparent); }
-:root [class~="bg-emerald-50/90"] { background-color: color-mix(in srgb, var(--emerald-tint) 90%, transparent); }
+:root [class~="bg-emerald-50/40"] { background-color: rgba(var(--emerald-tint-rgb), 0.4); }
+:root [class~="bg-emerald-50/50"] { background-color: rgba(var(--emerald-tint-rgb), 0.5); }
+:root [class~="bg-emerald-50/60"] { background-color: rgba(var(--emerald-tint-rgb), 0.6); }
+:root [class~="bg-emerald-50/70"] { background-color: rgba(var(--emerald-tint-rgb), 0.7); }
+:root [class~="bg-emerald-50/90"] { background-color: rgba(var(--emerald-tint-rgb), 0.9); }
 :root [class~="bg-emerald-500"] { background-color: var(--emerald-strong); }
 :root [class~="bg-emerald-600"] { background-color: var(--emerald-hover); }
 :root [class~="bg-pink-100"],
 :root [class~="hover:bg-pink-100"]:hover,
 :root [class~="hover:bg-pink-200"]:hover { background-color: var(--pink-soft); }
 :root [class~="bg-pink-100/50"],
-:root [class~="bg-pink-200/50"] { background-color: color-mix(in srgb, var(--pink-soft) 50%, transparent); }
+:root [class~="bg-pink-200/50"] { background-color: rgba(var(--pink-soft-rgb), 0.5); }
 :root [class~="bg-pink-100/60"],
-:root [class~="bg-pink-200/60"] { background-color: color-mix(in srgb, var(--pink-soft) 60%, transparent); }
+:root [class~="bg-pink-200/60"] { background-color: rgba(var(--pink-soft-rgb), 0.6); }
 :root [class~="bg-pink-100/80"],
-:root [class~="bg-pink-200/80"] { background-color: color-mix(in srgb, var(--pink-soft) 80%, transparent); }
-:root [class~="bg-pink-100/90"] { background-color: color-mix(in srgb, var(--pink-soft) 90%, transparent); }
+:root [class~="bg-pink-200/80"] { background-color: rgba(var(--pink-soft-rgb), 0.8); }
+:root [class~="bg-pink-100/90"] { background-color: rgba(var(--pink-soft-rgb), 0.9); }
 :root [class~="bg-pink-200/70"],
-:root [class~="hover:bg-pink-100/70"]:hover { background-color: color-mix(in srgb, var(--pink-soft) 70%, transparent); }
+:root [class~="hover:bg-pink-100/70"]:hover { background-color: rgba(var(--pink-soft-rgb), 0.7); }
 :root [class~="bg-pink-400"],
 :root [class~="bg-pink-500"] { background-color: var(--pink-strong); }
 :root [class~="bg-pink-50"],
 :root [class~="hover:bg-pink-50"]:hover { background-color: var(--pink-tint); }
-:root [class~="bg-pink-50/20"] { background-color: color-mix(in srgb, var(--pink-tint) 20%, transparent); }
-:root [class~="bg-pink-50/30"] { background-color: color-mix(in srgb, var(--pink-tint) 30%, transparent); }
-:root [class~="bg-pink-50/40"] { background-color: color-mix(in srgb, var(--pink-tint) 40%, transparent); }
+:root [class~="bg-pink-50/20"] { background-color: rgba(var(--pink-tint-rgb), 0.2); }
+:root [class~="bg-pink-50/30"] { background-color: rgba(var(--pink-tint-rgb), 0.3); }
+:root [class~="bg-pink-50/40"] { background-color: rgba(var(--pink-tint-rgb), 0.4); }
 :root [class~="bg-pink-50/50"],
-:root [class~="hover:bg-pink-50/50"]:hover { background-color: color-mix(in srgb, var(--pink-tint) 50%, transparent); }
-:root [class~="bg-pink-50/60"] { background-color: color-mix(in srgb, var(--pink-tint) 60%, transparent); }
+:root [class~="hover:bg-pink-50/50"]:hover { background-color: rgba(var(--pink-tint-rgb), 0.5); }
+:root [class~="bg-pink-50/60"] { background-color: rgba(var(--pink-tint-rgb), 0.6); }
 :root [class~="bg-pink-50/70"],
-:root [class~="hover:bg-pink-50/70"]:hover { background-color: color-mix(in srgb, var(--pink-tint) 70%, transparent); }
-:root [class~="bg-pink-50/80"] { background-color: color-mix(in srgb, var(--pink-tint) 80%, transparent); }
-:root [class~="bg-pink-50/90"] { background-color: color-mix(in srgb, var(--pink-tint) 90%, transparent); }
+:root [class~="hover:bg-pink-50/70"]:hover { background-color: rgba(var(--pink-tint-rgb), 0.7); }
+:root [class~="bg-pink-50/80"] { background-color: rgba(var(--pink-tint-rgb), 0.8); }
+:root [class~="bg-pink-50/90"] { background-color: rgba(var(--pink-tint-rgb), 0.9); }
 :root [class~="bg-pink-600"],
 :root [class~="hover:bg-pink-600"]:hover,
 :root [class~="hover:bg-pink-700"]:hover { background-color: var(--pink-hover); }
 :root [class~="bg-purple-100"],
 :root [class~="hover:bg-purple-100"]:hover { background-color: var(--purple-soft); }
-:root [class~="bg-purple-100/70"] { background-color: color-mix(in srgb, var(--purple-soft) 70%, transparent); }
+:root [class~="bg-purple-100/70"] { background-color: rgba(var(--purple-soft-rgb), 0.7); }
 :root [class~="bg-purple-50"] { background-color: var(--purple-tint); }
-:root [class~="bg-purple-50/60"] { background-color: color-mix(in srgb, var(--purple-tint) 60%, transparent); }
-:root [class~="bg-purple-50/70"] { background-color: color-mix(in srgb, var(--purple-tint) 70%, transparent); }
-:root [class~="bg-purple-50/80"] { background-color: color-mix(in srgb, var(--purple-tint) 80%, transparent); }
+:root [class~="bg-purple-50/60"] { background-color: rgba(var(--purple-tint-rgb), 0.6); }
+:root [class~="bg-purple-50/70"] { background-color: rgba(var(--purple-tint-rgb), 0.7); }
+:root [class~="bg-purple-50/80"] { background-color: rgba(var(--purple-tint-rgb), 0.8); }
 :root [class~="bg-rose-100"],
 :root [class~="hover:bg-rose-100"]:hover,
 :root [class~="hover:bg-rose-200"]:hover { background-color: var(--rose-soft); }
 :root [class~="bg-rose-100/60"],
-:root [class~="bg-rose-200/60"] { background-color: color-mix(in srgb, var(--rose-soft) 60%, transparent); }
-:root [class~="bg-rose-100/80"] { background-color: color-mix(in srgb, var(--rose-soft) 80%, transparent); }
-:root [class~="bg-rose-200/30"] { background-color: color-mix(in srgb, var(--rose-soft) 30%, transparent); }
-:root [class~="bg-rose-200/50"] { background-color: color-mix(in srgb, var(--rose-soft) 50%, transparent); }
+:root [class~="bg-rose-200/60"] { background-color: rgba(var(--rose-soft-rgb), 0.6); }
+:root [class~="bg-rose-100/80"] { background-color: rgba(var(--rose-soft-rgb), 0.8); }
+:root [class~="bg-rose-200/30"] { background-color: rgba(var(--rose-soft-rgb), 0.3); }
+:root [class~="bg-rose-200/50"] { background-color: rgba(var(--rose-soft-rgb), 0.5); }
 :root [class~="bg-rose-400"],
 :root [class~="bg-rose-500"] { background-color: var(--rose-strong); }
 :root [class~="bg-rose-50"],
 :root [class~="hover:bg-rose-50"]:hover { background-color: var(--rose-tint); }
-:root [class~="bg-rose-50/20"] { background-color: color-mix(in srgb, var(--rose-tint) 20%, transparent); }
-:root [class~="bg-rose-50/40"] { background-color: color-mix(in srgb, var(--rose-tint) 40%, transparent); }
-:root [class~="bg-rose-50/50"] { background-color: color-mix(in srgb, var(--rose-tint) 50%, transparent); }
-:root [class~="bg-rose-50/60"] { background-color: color-mix(in srgb, var(--rose-tint) 60%, transparent); }
-:root [class~="bg-rose-50/70"] { background-color: color-mix(in srgb, var(--rose-tint) 70%, transparent); }
-:root [class~="bg-rose-50/90"] { background-color: color-mix(in srgb, var(--rose-tint) 90%, transparent); }
+:root [class~="bg-rose-50/20"] { background-color: rgba(var(--rose-tint-rgb), 0.2); }
+:root [class~="bg-rose-50/40"] { background-color: rgba(var(--rose-tint-rgb), 0.4); }
+:root [class~="bg-rose-50/50"] { background-color: rgba(var(--rose-tint-rgb), 0.5); }
+:root [class~="bg-rose-50/60"] { background-color: rgba(var(--rose-tint-rgb), 0.6); }
+:root [class~="bg-rose-50/70"] { background-color: rgba(var(--rose-tint-rgb), 0.7); }
+:root [class~="bg-rose-50/90"] { background-color: rgba(var(--rose-tint-rgb), 0.9); }
 :root [class~="bg-rose-600"] { background-color: var(--rose-hover); }
 :root [class~="bg-slate-100"],
 :root [class~="bg-slate-200"],
 :root [class~="hover:bg-slate-100"]:hover,
 :root [class~="hover:bg-slate-200"]:hover { background-color: var(--surface-raised); }
 :root [class~="bg-slate-50"] { background-color: var(--surface-muted); }
-:root [class~="bg-slate-50/50"] { background-color: color-mix(in srgb, var(--surface-muted) 50%, transparent); }
-:root [class~="bg-slate-50/70"] { background-color: color-mix(in srgb, var(--surface-muted) 70%, transparent); }
+:root [class~="bg-slate-50/50"] { background-color: rgba(var(--surface-muted-rgb), 0.5); }
+:root [class~="bg-slate-50/70"] { background-color: rgba(var(--surface-muted-rgb), 0.7); }
 :root [class~="bg-white"],
 :root [class~="focus:bg-white"]:focus { background-color: var(--surface); }
-:root [class~="bg-white/40"] { background-color: color-mix(in srgb, var(--surface) 40%, transparent); }
-:root [class~="bg-white/70"] { background-color: color-mix(in srgb, var(--surface) 70%, transparent); }
-:root [class~="bg-white/80"] { background-color: color-mix(in srgb, var(--surface) 80%, transparent); }
-:root [class~="bg-white/90"] { background-color: color-mix(in srgb, var(--surface) 90%, transparent); }
-:root [class~="bg-white/95"] { background-color: color-mix(in srgb, var(--surface) 95%, transparent); }
+:root [class~="bg-white/40"] { background-color: rgba(var(--surface-rgb), 0.4); }
+:root [class~="bg-white/70"] { background-color: rgba(var(--surface-rgb), 0.7); }
+:root [class~="bg-white/80"] { background-color: rgba(var(--surface-rgb), 0.8); }
+:root [class~="bg-white/90"] { background-color: rgba(var(--surface-rgb), 0.9); }
+:root [class~="bg-white/95"] { background-color: rgba(var(--surface-rgb), 0.95); }
 :root [class~="bg-yellow-100"] { background-color: var(--yellow-soft); }
 :root [class~="border-amber-200"],
 :root [class~="border-amber-300"] { border-color: var(--amber-outline); }
@@ -246,26 +247,26 @@ html.dark [class~="dark:text-slate-200"],
 :root [class~="from-pink-100"],
 :root [class~="hover:from-pink-100"]:hover,
 :root [class~="hover:from-pink-200"]:hover { --tw-gradient-from: var(--pink-soft); }
-:root [class~="from-pink-100/80"] { --tw-gradient-from: color-mix(in srgb, var(--pink-soft) 80%, transparent); }
-:root [class~="from-pink-100/90"] { --tw-gradient-from: color-mix(in srgb, var(--pink-soft) 90%, transparent); }
-:root [class~="from-pink-200/40"] { --tw-gradient-from: color-mix(in srgb, var(--pink-soft) 40%, transparent); }
+:root [class~="from-pink-100/80"] { --tw-gradient-from: rgba(var(--pink-soft-rgb), 0.8); }
+:root [class~="from-pink-100/90"] { --tw-gradient-from: rgba(var(--pink-soft-rgb), 0.9); }
+:root [class~="from-pink-200/40"] { --tw-gradient-from: rgba(var(--pink-soft-rgb), 0.4); }
 :root [class~="from-pink-300/40"],
 :root [class~="from-pink-400"],
 :root [class~="from-pink-500"] { --tw-gradient-from: var(--pink-strong); }
 :root [class~="from-pink-50"] { --tw-gradient-from: var(--pink-tint); }
-:root [class~="from-pink-50/70"] { --tw-gradient-from: color-mix(in srgb, var(--pink-tint) 70%, transparent); }
-:root [class~="from-pink-50/80"] { --tw-gradient-from: color-mix(in srgb, var(--pink-tint) 80%, transparent); }
-:root [class~="from-pink-50/90"] { --tw-gradient-from: color-mix(in srgb, var(--pink-tint) 90%, transparent); }
+:root [class~="from-pink-50/70"] { --tw-gradient-from: rgba(var(--pink-tint-rgb), 0.7); }
+:root [class~="from-pink-50/80"] { --tw-gradient-from: rgba(var(--pink-tint-rgb), 0.8); }
+:root [class~="from-pink-50/90"] { --tw-gradient-from: rgba(var(--pink-tint-rgb), 0.9); }
 :root [class~="from-pink-600"],
 :root [class~="hover:from-pink-600"]:hover { --tw-gradient-from: var(--pink-hover); }
-:root [class~="from-purple-50/70"] { --tw-gradient-from: color-mix(in srgb, var(--purple-tint) 70%, transparent); }
+:root [class~="from-purple-50/70"] { --tw-gradient-from: rgba(var(--purple-tint-rgb), 0.7); }
 :root [class~="from-purple-500"] { --tw-gradient-from: var(--purple-strong); }
 :root [class~="from-purple-600"] { --tw-gradient-from: var(--purple-hover); }
-:root [class~="from-rose-100/70"] { --tw-gradient-from: color-mix(in srgb, var(--rose-soft) 70%, transparent); }
+:root [class~="from-rose-100/70"] { --tw-gradient-from: rgba(var(--rose-soft-rgb), 0.7); }
 :root [class~="from-rose-50"] { --tw-gradient-from: var(--rose-tint); }
-:root [class~="from-rose-50/70"] { --tw-gradient-from: color-mix(in srgb, var(--rose-tint) 70%, transparent); }
+:root [class~="from-rose-50/70"] { --tw-gradient-from: rgba(var(--rose-tint-rgb), 0.7); }
 :root [class~="from-rose-500"] { --tw-gradient-from: var(--rose-strong); }
-:root [class~="hover:bg-slate-200/60"]:hover { background-color: color-mix(in srgb, var(--surface-raised) 60%, transparent); }
+:root [class~="hover:bg-slate-200/60"]:hover { background-color: rgba(var(--surface-raised-rgb), 0.6); }
 :root [class~="hover:from-emerald-600"]:hover { --tw-gradient-from: var(--emerald-hover); }
 :root [class~="hover:text-amber-700"]:hover,
 :root [class~="text-amber-400"],
@@ -288,14 +289,14 @@ html.dark [class~="dark:text-slate-200"],
 :root [class~="text-slate-900"] { color: var(--ink); }
 :root [class~="hover:to-rose-200"]:hover,
 :root [class~="to-rose-100"] { --tw-gradient-to: var(--rose-soft); }
-:root [class~="hover:to-rose-200/80"]:hover { --tw-gradient-to: color-mix(in srgb, var(--rose-soft) 80%, transparent); }
+:root [class~="hover:to-rose-200/80"]:hover { --tw-gradient-to: rgba(var(--rose-soft-rgb), 0.8); }
 :root [class~="hover:to-rose-500"]:hover,
 :root [class~="to-rose-300"],
 :root [class~="to-rose-400"],
 :root [class~="to-rose-500"] { --tw-gradient-to: var(--rose-strong); }
 :root [class~="hover:to-rose-600"]:hover,
 :root [class~="to-rose-600"] { --tw-gradient-to: var(--rose-hover); }
-:root [class~="hover:to-teal-200/80"]:hover { --tw-gradient-to: color-mix(in srgb, var(--teal-soft) 80%, transparent); }
+:root [class~="hover:to-teal-200/80"]:hover { --tw-gradient-to: rgba(var(--teal-soft-rgb), 0.8); }
 :root [class~="hover:to-teal-600"]:hover { --tw-gradient-to: var(--teal-hover); }
 :root [class~="text-blue-800"] { color: var(--blue-ink); }
 :root [class~="text-emerald-500"],
@@ -315,46 +316,48 @@ html.dark [class~="dark:text-slate-200"],
 :root [class~="to-orange-400"] { --tw-gradient-to: var(--orange-strong); }
 :root [class~="to-pink-100"],
 :root [class~="to-pink-200"] { --tw-gradient-to: var(--pink-soft); }
-:root [class~="to-pink-100/40"] { --tw-gradient-to: color-mix(in srgb, var(--pink-soft) 40%, transparent); }
-:root [class~="to-pink-100/50"] { --tw-gradient-to: color-mix(in srgb, var(--pink-soft) 50%, transparent); }
+:root [class~="to-pink-100/40"] { --tw-gradient-to: rgba(var(--pink-soft-rgb), 0.4); }
+:root [class~="to-pink-100/50"] { --tw-gradient-to: rgba(var(--pink-soft-rgb), 0.5); }
 :root [class~="to-pink-100/90"],
-:root [class~="to-pink-200/90"] { --tw-gradient-to: color-mix(in srgb, var(--pink-soft) 90%, transparent); }
+:root [class~="to-pink-200/90"] { --tw-gradient-to: rgba(var(--pink-soft-rgb), 0.9); }
 :root [class~="to-pink-400"],
 :root [class~="to-pink-500"] { --tw-gradient-to: var(--pink-strong); }
 :root [class~="to-pink-50"] { --tw-gradient-to: var(--pink-tint); }
-:root [class~="to-pink-50/70"] { --tw-gradient-to: color-mix(in srgb, var(--pink-tint) 70%, transparent); }
+:root [class~="to-pink-50/70"] { --tw-gradient-to: rgba(var(--pink-tint-rgb), 0.7); }
 :root [class~="to-pink-600"],
 :root [class~="to-pink-700"] { --tw-gradient-to: var(--pink-hover); }
 :root [class~="to-purple-50"] { --tw-gradient-to: var(--purple-tint); }
-:root [class~="to-purple-50/60"] { --tw-gradient-to: color-mix(in srgb, var(--purple-tint) 60%, transparent); }
+:root [class~="to-purple-50/60"] { --tw-gradient-to: rgba(var(--purple-tint-rgb), 0.6); }
 :root [class~="to-purple-500"] { --tw-gradient-to: var(--purple-strong); }
 :root [class~="to-purple-600"],
 :root [class~="to-purple-700"] { --tw-gradient-to: var(--purple-hover); }
 :root [class~="to-red-400"] { --tw-gradient-to: var(--red-strong); }
-:root [class~="to-rose-100/70"] { --tw-gradient-to: color-mix(in srgb, var(--rose-soft) 70%, transparent); }
+:root [class~="to-rose-100/70"] { --tw-gradient-to: rgba(var(--rose-soft-rgb), 0.7); }
 :root [class~="to-rose-50"] { --tw-gradient-to: var(--rose-tint); }
-:root [class~="to-rose-50/70"] { --tw-gradient-to: color-mix(in srgb, var(--rose-tint) 70%, transparent); }
-:root [class~="to-teal-100/70"] { --tw-gradient-to: color-mix(in srgb, var(--teal-soft) 70%, transparent); }
+:root [class~="to-rose-50/70"] { --tw-gradient-to: rgba(var(--rose-tint-rgb), 0.7); }
+:root [class~="to-teal-100/70"] { --tw-gradient-to: rgba(var(--teal-soft-rgb), 0.7); }
 :root [class~="to-teal-500"] { --tw-gradient-to: var(--teal-strong); }
 :root [class~="to-white"] { --tw-gradient-to: var(--surface); }
 :root [class~="via-pink-100"] { --tw-gradient-via: var(--pink-soft); }
-:root [class~="via-pink-100/60"] { --tw-gradient-via: color-mix(in srgb, var(--pink-soft) 60%, transparent); }
-:root [class~="via-pink-50/30"] { --tw-gradient-via: color-mix(in srgb, var(--pink-tint) 30%, transparent); }
-:root [class~="via-pink-50/50"] { --tw-gradient-via: color-mix(in srgb, var(--pink-tint) 50%, transparent); }
+:root [class~="via-pink-100/60"] { --tw-gradient-via: rgba(var(--pink-soft-rgb), 0.6); }
+:root [class~="via-pink-50/30"] { --tw-gradient-via: rgba(var(--pink-tint-rgb), 0.3); }
+:root [class~="via-pink-50/50"] { --tw-gradient-via: rgba(var(--pink-tint-rgb), 0.5); }
 :root [class~="via-rose-100"] { --tw-gradient-via: var(--rose-soft); }
 :root [class~="via-rose-100/20"],
-:root [class~="via-rose-200/20"] { --tw-gradient-via: color-mix(in srgb, var(--rose-soft) 20%, transparent); }
-:root [class~="via-rose-100/70"] { --tw-gradient-via: color-mix(in srgb, var(--rose-soft) 70%, transparent); }
+:root [class~="via-rose-200/20"] { --tw-gradient-via: rgba(var(--rose-soft-rgb), 0.2); }
+:root [class~="via-rose-100/70"] { --tw-gradient-via: rgba(var(--rose-soft-rgb), 0.7); }
 :root [class~="via-rose-400"],
 :root [class~="via-rose-500"] { --tw-gradient-via: var(--rose-strong); }
 :root [class~="via-rose-50"] { --tw-gradient-via: var(--rose-tint); }
-:root [class~="via-rose-50/50"] { --tw-gradient-via: color-mix(in srgb, var(--rose-tint) 50%, transparent); }
-:root [class~="via-rose-50/70"] { --tw-gradient-via: color-mix(in srgb, var(--rose-tint) 70%, transparent); }
+:root [class~="via-rose-50/50"] { --tw-gradient-via: rgba(var(--rose-tint-rgb), 0.5); }
+:root [class~="via-rose-50/70"] { --tw-gradient-via: rgba(var(--rose-tint-rgb), 0.7); }
 :root [class~="via-rose-600"] { --tw-gradient-via: var(--rose-hover); }
 :root [class~="via-teal-500"] { --tw-gradient-via: var(--teal-strong); }
 :root [class~="via-white"] { --tw-gradient-via: var(--surface); }
 
 /* Special surfaces whose text is intentionally reversed. */
+/* Keep reversed labels readable even if a browser drops the gradient image. */
+:root [class*="bg-gradient-to-"][class~="text-white"] { background-color: var(--tw-gradient-from, var(--pink-strong)); }
 :root [class~="bg-slate-900"] { background-color: #0f172a; color: #f1f5f9; }
 :root [class~="bg-slate-900"] [class~="text-pink-200"] { color: #fbcfe8; }
 :root [class~="bg-amber-400"][class~="text-slate-900"] { color: #1e293b; }
@@ -384,7 +387,7 @@ html.dark [class~="bg-clip-text"] { -webkit-text-fill-color: transparent; }
 /* Reversed badges need a dark glaze to keep small labels legible. */
 :root [class~="text-white"] :is([class~="bg-white/20"], [class~="bg-white/30"]) { background-color: rgb(0 0 0 / 18%); }
 :root .app-shell { background-image: linear-gradient(180deg, var(--page), var(--surface)); }
-:root [class~="from-pink-300/40"] { --tw-gradient-from: color-mix(in srgb, var(--pink-soft) 40%, transparent); }
+:root [class~="from-pink-300/40"] { --tw-gradient-from: rgba(var(--pink-soft-rgb), 0.4); }
 :root input:-webkit-autofill {
   -webkit-text-fill-color: var(--ink);
   box-shadow: 0 0 0 1000px var(--surface) inset;

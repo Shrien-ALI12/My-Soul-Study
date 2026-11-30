@@ -5,6 +5,7 @@ import {
   AlertCircle, ChevronDown, BookOpen, BookmarkPlus, Mic, HelpCircle, Info
 } from 'lucide-react';
 import { askGemini } from '../services/geminiService.js';
+import { trackActivity } from '../services/telegramService.js';
 import { logChatbotQuestion } from '../services/activityTracker.js';
 import FormattedMessage from './FormattedMessage.jsx';
 
@@ -187,6 +188,7 @@ export default function ChatbotDrawer({
     setMessages((prev) => [...prev, userMsg]);
     setIsTyping(true);
 
+    trackActivity('chat', { phase: 'question', question: textToSend, mode, doctor: activeCourse?.nameAr, lecture: activeLecture?.title }, { immediate: true });
     const replyText = await askGemini({
       prompt: textToSend,
       history: messages,
@@ -194,6 +196,8 @@ export default function ChatbotDrawer({
       course: activeCourse,
       lecture: activeLecture
     });
+
+    logChatbotQuestion({ question: textToSend, doctorName: activeCourse?.nameAr, lectureTitle: activeLecture?.title, responseSnippet: replyText, mode });
 
     setMessages((prev) => [
       ...prev,
@@ -243,6 +247,7 @@ export default function ChatbotDrawer({
     setIsTyping(true);
 
     // Call Gemini Service
+    trackActivity('chat', { phase: 'question', question: userText || 'سؤال بصورة مرفقة', mode, doctor: activeCourse?.nameAr, lecture: activeLecture?.title }, { immediate: true });
     const replyText = await askGemini({
       prompt: userText || 'اشرح لي محتوى هذه الصورة الكيميائية بالتفصيل يا دكتور.',
       history: messages,
@@ -258,7 +263,9 @@ export default function ChatbotDrawer({
       question: userText || (currentImg ? 'صورة مرفقة لمسألة أو ميكانيزم' : 'سؤال شيري'),
       doctorName: activeCourse?.nameAr,
       lectureTitle: activeLecture?.title,
-      responseSnippet: replyText
+      responseSnippet: replyText,
+      mode,
+      attachment: currentImg ? { mimeType: currentImg.mimeType, description: "صورة مرفقة بالسؤال" } : undefined
     });
 
     setMessages((prev) => [

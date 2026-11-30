@@ -1,92 +1,36 @@
-/**
- * Vercel Serverless Function: /api/send-email
- * Dispatches automated study reports and custom messages to Dr. Shireen's email.
- * Supports Resend API (native fetch) and standard JSON response.
- */
-
+import { getRequestVisitor, isAllowedOrigin } from './telegram.js';
+const emailLimits = new Map();
 export default async function handler(req, res) {
-  // CORS setup
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
-  );
-
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
+  res.setHeader('Cache-Control', 'no-store');
+  if (!isAllowedOrigin(req)) return res.status(403).json({ error: 'مصدر الطلب غير مسموح.' });
+  const visitor = getRequestVisitor(req);
+  if (!visitor) return res.status(401).json({ error: 'سجل الدخول أولاً.' });
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.RESEND_FROM_EMAIL?.trim();
+  const to = process.env.STUDY_EMAIL_TO?.trim() || 'shrieenabdella@gmail.com';
+  const copy = process.env.STUDY_EMAIL_CC?.trim();
+  if (req.method === 'GET') {
+    if (!visitor.admin) return res.status(403).json({ error: 'دخول الإدارة مطلوب.' });
+    return res.status(200).json({ configured: !!(apiKey && from), targetEmail: to, tarekEmail: copy || '' });
   }
-
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method Not Allowed' });
-  }
-
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+  const body = req.body || {};
+  if (body.type !== 'auto_exam_report' && !visitor.admin) return res.status(403).json({ error: 'إرسال الرسائل المخصصة متاح لطارق من لوحة التحكم.' });
+  if (!apiKey || !from) return res.status(503).json({ error: 'الإرسال غير مفعل: أضف RESEND_API_KEY وRESEND_FROM_EMAIL إلى السيرفر، واستخدم عنوان إرسال موثقاً في Resend.' });
+  const now = Date.now();
+  for (const [key, entry] of emailLimits) if (entry.until < now) emailLimits.delete(key);
+  const limit = emailLimits.get(visitor.id) || { count: 0, until: now + 3600000 };
+  if (++limit.count > 30) return res.status(429).json({ error: 'عدد رسائل البريد لهذه الجلسة وصل للحد؛ حاول لاحقاً.' });
+  emailLimits.set(visitor.id, limit);
+  if (typeof body.subject !== 'string' || body.subject.length > 300 || (!body.html && !body.text) || JSON.stringify(body).length > 150000) return res.status(400).json({ error: 'عنوان الرسالة أو المحتوى غير صالح.' });
   try {
-    const { 
-      to = 'shrieenabdella@gmail.com', 
-      subject, 
-      html, 
-      text, 
-      fromName = "منظومة ماجستير شيرين 🌸",
-      resendApiKey,
-      tarekEmail
-    } = req.body || {};
-
-    if (!subject || (!html && !text)) {
-      return res.status(400).json({ error: 'Subject and message body are required' });
-    }
-
-    const recipient = to.trim();
-    const apiKey = resendApiKey || process.env.RESEND_API_KEY;
-
-    // 1. If Resend API Key is available
-    if (apiKey) {
-      const recipients = [recipient];
-      if (tarekEmail && tarekEmail.includes('@') && tarekEmail !== recipient) {
-        recipients.push(tarekEmail.trim());
-      }
-
-      const response = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${apiKey.trim()}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          from: `${fromName} <onboarding@resend.dev>`,
-          to: recipients,
-          subject: subject,
-          html: html,
-          text: text || ''
-        })
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.message || 'Resend API returned an error');
-      }
-
-      return res.status(200).json({ 
-        success: true, 
-        messageId: data.id, 
-        provider: 'resend',
-        recipients: recipients
-      });
-    }
-
-    // 2. Fallback: Logged and ready for delivery
-    return res.status(200).json({
-      success: true,
-      provider: 'ready_mode',
-      recipient: recipient,
-      subject: subject,
-      message: 'تم إعداد وتجهيز الإيميل بنجاح في المنظومة. يمكنك تفعيل مفتاح Resend المجاني لإرساله لحظياً إلى Inbox.'
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: `${String(body.fromName || "Shery's World").replace(/[<>\r\n]/g, '')} <${from}>`, to: [to], ...(copy && copy !== to ? { cc: [copy] } : {}), subject: body.subject, html: body.html || undefined, text: body.text || undefined }),
+      signal: AbortSignal.timeout(12000)
     });
-  } catch (error) {
-    console.error('API Send Email Error:', error);
-    return res.status(500).json({ 
-      error: error.message || 'Failed to dispatch email' 
-    });
-  }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.id) return res.status(502).json({ error: 'مزود البريد لم يؤكد الإرسال؛ راجع العنوان الموثق وصلاحية إعدادات Resend.' });
+    return res.status(200).json({ success: true, provider: 'resend', messageId: data.id, recipients: [to, ...(copy ? [copy] : [])] });
+  } catch { return res.status(502).json({ error: 'تعذر الاتصال بمزود البريد. حاول مرة أخرى.' }); }
 }

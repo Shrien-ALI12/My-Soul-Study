@@ -1,10 +1,11 @@
+import { EMAIL_PRESETS } from '../data/emailPresets.js';
 import React, { useState, useEffect } from 'react';
 import { X, Lock, Upload, Plus, FileText, HelpCircle, Sparkles, Check, Download, AlertCircle, Trash2, Key, Bot, ExternalLink, Mic, Play, Pause, Heart, Clock, RotateCcw, Eye, MessageSquare, History, Search, RefreshCw, Mail, Send, Cloud, Globe } from 'lucide-react';
-import { getSessionsLog, getChatbotLog, clearActivityLogs, syncWithCloudSessions, getCloudKvConfig, saveCloudKvConfig } from '../services/activityTracker.js';
-import { getEmailConfig, saveEmailConfig, getSentEmailLogs, sendCustomSystemMessage, sendAutomaticExamReport, buildSystemEmailHtml } from '../services/emailService.js';
-import { getTelegramConfig, saveTelegramConfig, sendTelegramTestMessage } from '../services/telegramService.js';
+import TelegramActivityPanel from './TelegramActivityPanel.jsx';
+import { getEmailConfig, saveEmailConfig, getSentEmailLogs, sendCustomSystemMessage, sendAutomaticExamReport, buildSystemEmailHtml, getEmailServerStatus, emailTextToHtml } from '../services/emailService.js';
+import { authorizeVisitor, getTelegramServerStatus } from '../services/telegramService.js';
 
-const ADMIN_PIN = "1617"; // Secret code for Eng. Tarek ONLY
+
 
 function DoctorFileSelect({ courses, doctorId, fileId, onDoctorChange, onFileChange }) {
   const doctor = courses.find(item => item.id === doctorId);
@@ -222,74 +223,15 @@ export default function AdminDashboard({
     }
   };
 
-  // Activity tracking state
-  const [sessionsList, setSessionsList] = useState([]);
-  const [chatLogList, setChatLogList] = useState([]);
-  const [chatSearchQuery, setChatSearchQuery] = useState('');
-  const [activitySubTab, setActivitySubTab] = useState('sessions');
-  const [isCloudSyncing, setIsCloudSyncing] = useState(false);
-  const [cloudSyncInfo, setCloudSyncInfo] = useState(null);
-  const [cloudKvConfig, setCloudKvConfig] = useState(() => getCloudKvConfig());
-  const [showKvSetup, setShowKvSetup] = useState(false);
-
-  const refreshActivityData = async () => {
-    // Immediate local load
-    setSessionsList(getSessionsLog());
-    setChatLogList(getChatbotLog());
-    
-    // Cloud Sync with Vercel API
-    setIsCloudSyncing(true);
-    try {
-      const syncRes = await syncWithCloudSessions();
-      if (syncRes?.sessions) setSessionsList(syncRes.sessions);
-      if (syncRes?.chatLogs) setChatLogList(syncRes.chatLogs);
-      setCloudSyncInfo(syncRes);
-    } catch (e) {
-      console.error('Cloud sync error:', e);
-    } finally {
-      setIsCloudSyncing(false);
-    }
-  };
-
-  const handleSaveKvConfig = (newConfig) => {
-    saveCloudKvConfig(newConfig);
-    setCloudKvConfig(newConfig);
-    refreshActivityData();
-  };
-
-  // Telegram Bot Dispatcher State
-  const [tgConfig, setTgConfig] = useState(() => getTelegramConfig());
-  const [tgTesting, setTgTesting] = useState(false);
-  const [tgTestResult, setTgTestResult] = useState(null);
-
-  const handleUpdateTgConfig = (updates) => {
-    const updated = { ...tgConfig, ...updates };
-    setTgConfig(updated);
-    saveTelegramConfig(updated);
-  };
-
-  const handleTestTelegram = async () => {
-    setTgTesting(true);
-    setTgTestResult(null);
-    try {
-      const res = await sendTelegramTestMessage();
-      if (res && res.success) {
-        setTgTestResult({ success: true, message: 'وصلت الرسالة لتليجرام بنجاح! تفقد هاتفك أو اللابتوب 📱' });
-      } else {
-        setTgTestResult({ success: false, message: res?.error || 'فشل الإرسال. تأكد من صحة الـ Bot Token والـ Chat ID.' });
-      }
-    } catch (e) {
-      setTgTestResult({ success: false, message: e.message || 'حدث خطأ في الاتصال بتليجرام.' });
-    } finally {
-      setTgTesting(false);
-    }
-  };
+  const [emailModeFilter, setEmailModeFilter] = useState("الكل");
+  const [emailTimeFilter, setEmailTimeFilter] = useState("الكل");
 
   useEffect(() => {
-    if (isAuthenticated) {
-      refreshActivityData();
-    }
-  }, [isAuthenticated, activeTab]);
+    if (!isOpen || !isAuthenticated) return;
+    let cancelled = false;
+    getTelegramServerStatus().catch(() => { if (!cancelled) setIsAuthenticated(false); });
+    return () => { cancelled = true; };
+  }, [isOpen, isAuthenticated]);
 
   // Email Dispatcher State
   const [emailConfig, setEmailConfig] = useState(() => getEmailConfig());
@@ -299,7 +241,20 @@ export default function AdminDashboard({
   const [emailSending, setEmailSending] = useState(false);
   const [emailSendResult, setEmailSendResult] = useState(null);
   const [emailPreviewOpen, setEmailPreviewOpen] = useState(false);
+  const [emailServerReady, setEmailServerReady] = useState(null);
   const [sentLogs, setSentLogs] = useState(() => getSentEmailLogs());
+
+  useEffect(() => {
+    if (!isOpen || !isAuthenticated || activeTab !== 'emails') return;
+    let cancelled = false;
+    getEmailServerStatus().then(status => {
+      if (cancelled) return;
+      setEmailServerReady(status.configured);
+      setEmailConfig(saveEmailConfig({ targetEmail: status.targetEmail, tarekEmail: status.tarekEmail }));
+      if (!status.configured) setEmailSendResult({ success: false, message: 'إعدادات Resend غير مكتملة على السيرفر. القوالب والمعاينة متاحتان؛ الإرسال الفعلي يحتاج تفعيل الإعدادات.' });
+    }).catch(error => { if (!cancelled) setEmailSendResult({ success: false, message: error.message }); });
+    return () => { cancelled = true; };
+  }, [isOpen, isAuthenticated, activeTab]);
 
   const handleUpdateEmailConfig = (updates) => {
     const updated = saveEmailConfig(updates);
@@ -322,7 +277,7 @@ export default function AdminDashboard({
 
       setEmailSendResult({
         success: true,
-        message: 'تم إرسال الإيميل بنجاح إلى shrieenabdella@gmail.com! 💌✨'
+        message: `مزود البريد أكد قبول الرسالة إلى ${emailConfig.targetEmail} 💌`
       });
       setSentLogs(getSentEmailLogs());
     } catch (err) {
@@ -335,15 +290,10 @@ export default function AdminDashboard({
     }
   };
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    if (pinInput.trim() === ADMIN_PIN) {
-      setIsAuthenticated(true);
-      setAuthError(false);
-      refreshActivityData();
-    } else {
-      setAuthError(true);
-    }
+    try { await authorizeVisitor(pinInput.trim()); setIsAuthenticated(true);setAuthError(false);setPinInput(''); }
+    catch (error) { setAuthError(error.message || "تعذر تسجيل الدخول."); }
   };
 
   const handleAddPdf = (e) => {
@@ -529,7 +479,7 @@ export default function AdminDashboard({
 
               {authError && (
                 <p className="text-xs text-rose-500 font-bold">
-                  الرقم السري غير صحيح
+                  {authError}
                 </p>
               )}
 
@@ -659,7 +609,7 @@ export default function AdminDashboard({
               </button>
 
               <button
-                onClick={() => { setActiveTab('activity'); refreshActivityData(); }}
+                onClick={() => setActiveTab('activity')}
                 className={`py-2 px-3 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer ${
                   activeTab === 'activity' ? 'bg-pink-500 text-white shadow-xs font-black' : 'text-slate-600 hover:text-pink-600'
                 }`}
@@ -1306,495 +1256,7 @@ export default function AdminDashboard({
               </div>
             )}
 
-            {/* TAB 7: Activity Tracking & Chatbot Inquiries */}
-            {activeTab === 'activity' && (
-              <div className="space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-3 bg-pink-50/70 p-4 rounded-2xl border border-pink-200">
-                  <div>
-                    <h4 className="text-base font-black text-slate-800 flex items-center gap-2">
-                      <Eye className="w-5 h-5 text-pink-600" />
-                      <span>سجل نشاط دكتورة شيرين والمحادثات (خاص بطارق 💍)</span>
-                    </h4>
-                    <p className="text-xs text-slate-500 mt-1">
-                      بيانات حية تسجل متى فتحت شيري الموقع ومتى خرجت في كل مرة، ونوع جهازها، والمزامنة السحابية من أي مكان.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {/* Cloud Status Badge */}
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold border shadow-2xs bg-white text-pink-800 border-pink-200">
-                      <Cloud className={`w-3.5 h-3.5 ${isCloudSyncing ? 'text-pink-500 animate-spin' : 'text-emerald-500'}`} />
-                      <span>{isCloudSyncing ? 'جاري المزامنة مع Vercel...' : (cloudSyncInfo?.isKvConfigured ? 'Vercel KV متصل 🟢' : 'سحابة فرسال نشطة ☁️')}</span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowKvSetup(prev => !prev)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer"
-                      title="إعدادات التخزين السحابي Vercel KV"
-                    >
-                      <Globe className="w-3.5 h-3.5 text-slate-500" />
-                      <span>إعدادات السحابة</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={refreshActivityData}
-                      disabled={isCloudSyncing}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-xs font-bold transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
-                    >
-                      <RefreshCw className={`w-3.5 h-3.5 ${isCloudSyncing ? 'animate-spin' : ''}`} />
-                      <span>تحديث ومزامنة سحابية</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (window.confirm('هل أنت متأكد من رغبتك في مسح سجل النشاط والمحادثات بالكامل؟')) {
-                          clearActivityLogs();
-                          refreshActivityData();
-                        }
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>مسح السجل</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Vercel KV Setup Helper Box */}
-                {showKvSetup && (
-                  <div className="p-4 bg-white rounded-2xl border-2 border-pink-300 shadow-sm space-y-3 text-xs text-slate-700">
-                    <div className="flex items-center justify-between pb-2 border-b border-pink-100 font-bold text-pink-700">
-                      <span className="flex items-center gap-1.5">
-                        <Cloud className="w-4 h-4" />
-                        <span>الربط السحابي المباشر عبر Vercel KV / Upstash Redis ☁️</span>
-                      </span>
-                      <button onClick={() => setShowKvSetup(false)} className="text-slate-400 hover:text-slate-600">
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    <div className="space-y-2 leading-relaxed">
-                      <p>
-                        <strong>كيف يعمل الربط السحابي المركزي؟</strong> عندما تفتح شيري الموقع من هاتفها أو حاسوبها في أي مكان، يتم إرسال بيانات الجلسة فوراً لسيرفر <code className="bg-slate-100 px-1 rounded">/api/sessions</code> على Vercel، لتظهر لك هنا على اللابتوب بدون الحاجة لمشاركة المتصفح!
-                      </p>
-                      <div className="bg-pink-50 p-3 rounded-xl border border-pink-200 space-y-1.5">
-                        <p className="font-bold text-pink-900">✨ للتفعيل بنقرة واحدة من لوحة Vercel:</p>
-                        <ol className="list-decimal list-inside space-y-1 text-slate-700 pr-2">
-                          <li>افتح مشروعك في <a href="https://vercel.com/dashboard" target="_blank" rel="noopener noreferrer" className="text-pink-600 font-bold underline">Vercel Dashboard</a>.</li>
-                          <li>اذهب لتبويب <strong>Storage</strong> ثم اختر <strong>Create Database</strong> واختر <strong>KV (Redis)</strong>.</li>
-                          <li>اختر <strong>Connect to Project</strong> ثم اربطه بمشروع <code className="bg-white px-1 rounded">My-Soul-Study</code>.</li>
-                          <li>سيقوم Vercel تلقائياً بتعيين المتغيرات <code className="bg-white px-1 rounded">KV_REST_API_URL</code> و <code className="bg-white px-1 rounded">KV_REST_API_TOKEN</code> وتفعيل المزامنة اللحظية للأبد!</li>
-                        </ol>
-                      </div>
-
-                      {/* Manual Upstash input optional */}
-                      <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row gap-2 items-center">
-                        <input
-                          type="text"
-                          placeholder="KV_REST_API_URL (اختياري لو أردت إدخال رابط مخصص يدوي)"
-                          value={cloudKvConfig.kvUrl || ''}
-                          onChange={(e) => setCloudKvConfig(prev => ({ ...prev, kvUrl: e.target.value }))}
-                          className="flex-1 w-full p-2 rounded-xl border border-slate-200 text-xs"
-                        />
-                        <input
-                          type="password"
-                          placeholder="KV_REST_API_TOKEN"
-                          value={cloudKvConfig.kvToken || ''}
-                          onChange={(e) => setCloudKvConfig(prev => ({ ...prev, kvToken: e.target.value }))}
-                          className="flex-1 w-full p-2 rounded-xl border border-slate-200 text-xs"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleSaveKvConfig(cloudKvConfig)}
-                          className="px-3 py-2 bg-pink-600 hover:bg-pink-700 text-white rounded-xl font-bold shrink-0 cursor-pointer"
-                        >
-                          حفظ الإعدادات
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Sub-Tabs: Sessions vs Chatbot Questions vs Telegram */}
-                <div className="flex flex-wrap items-center gap-2 border-b border-pink-100 pb-2">
-                  <button
-                    type="button"
-                    onClick={() => setActivitySubTab('sessions')}
-                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
-                      activitySubTab === 'sessions'
-                        ? 'bg-pink-500 text-white shadow-xs'
-                        : 'bg-white text-slate-600 hover:bg-pink-50 border border-slate-200'
-                    }`}
-                  >
-                    <Clock className="w-4 h-4" />
-                    <span>سجل جلسات فتح وقفل الموقع ({sessionsList.length})</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActivitySubTab('chat')}
-                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
-                      activitySubTab === 'chat'
-                        ? 'bg-pink-500 text-white shadow-xs'
-                        : 'bg-white text-slate-600 hover:bg-pink-50 border border-slate-200'
-                    }`}
-                  >
-                    <MessageSquare className="w-4 h-4" />
-                    <span>أسئلتها للشات بوت ({chatLogList.length})</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActivitySubTab('telegram')}
-                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
-                      activitySubTab === 'telegram'
-                        ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs'
-                        : 'bg-white text-sky-700 hover:bg-sky-50 border border-sky-200'
-                    }`}
-                  >
-                    <Send className="w-4 h-4" />
-                    <span>إشعارات تليجرام الفورية 📲 (مجاني 100%)</span>
-                    {tgConfig.botToken && tgConfig.chatId && (
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    )}
-                  </button>
-                </div>
-
-                {/* SUB-TAB 1: SESSIONS LOG */}
-                {activitySubTab === 'sessions' && (
-                  <div className="space-y-3">
-                    {sessionsList.length === 0 ? (
-                      <div className="p-8 text-center bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-500">
-                        لم يتم تسجيل أي جلسات تصفح بعد. أول ما شيري تفتح الموقع هيتسجل هنا فوراً! 🌸
-                      </div>
-                    ) : (
-                      <div className="space-y-3 max-h-[55vh] overflow-y-auto pr-1">
-                        {sessionsList.map((sess, idx) => {
-                          const isTarek = sess.visitorRole === 'tarek' || sess.visitorColor === 'red';
-                          return (
-                            <div
-                              key={sess.id || idx}
-                              className={`p-4 rounded-2xl border transition-all space-y-3 ${
-                                isTarek
-                                  ? 'bg-rose-50/70 border-rose-300 ring-2 ring-rose-200'
-                                  : 'bg-emerald-50/70 border-emerald-300 ring-2 ring-emerald-200'
-                              }`}
-                            >
-                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-2">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  {isTarek ? (
-                                    <span className="px-3 py-1 rounded-full bg-rose-600 text-white font-black text-xs shadow-xs flex items-center gap-1.5">
-                                      <span>🔴</span>
-                                      <span>زيارة الباشمهندس طارق (شوشي)</span>
-                                    </span>
-                                  ) : (
-                                    <span className="px-3 py-1 rounded-full bg-emerald-600 text-white font-black text-xs shadow-xs flex items-center gap-1.5">
-                                      <span>🟢</span>
-                                      <span>زيارة دكتورة شيرين (توتي)</span>
-                                    </span>
-                                  )}
-
-                                  <span className="text-xs font-bold text-slate-500">
-                                    جلسة #{sessionsList.length - idx}
-                                  </span>
-
-                                  {sess.isActive && (
-                                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold animate-pulse">
-                                      نشطة الآن 🟢
-                                    </span>
-                                  )}
-                                </div>
-
-                                <span className="text-xs font-mono font-bold text-slate-700 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs">
-                                  المدة: {sess.durationFormatted}
-                                </span>
-                              </div>
-
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                                <div className="bg-white/90 p-2.5 rounded-xl border border-slate-200 space-y-1">
-                                  <span className="font-bold text-slate-700 block">📱 نوع الجهاز والمتصفح:</span>
-                                  <span className="font-semibold text-pink-700 block">{sess.deviceType || 'موبايل / كمبيوتر'}</span>
-                                  <span className="text-[11px] text-slate-500 font-mono block">{sess.deviceDetails || 'تفاصيل الجهاز غير مسجلة'}</span>
-                                </div>
-
-                                <div className="bg-white/90 p-2.5 rounded-xl border border-slate-200 space-y-1">
-                                  <span className="font-bold text-slate-700 block">🌐 عنوان الـ IP والموقع الجغرافي:</span>
-                                  <span className="font-mono font-bold text-slate-800 block">IP: {sess.ip || 'غير معروف'}</span>
-                                  <span className="text-[11px] text-slate-600 font-medium block">📍 {sess.location || 'مصر'}</span>
-                                </div>
-                              </div>
-
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600 pt-0.5">
-                                <div className="bg-white/70 p-2 rounded-xl border border-slate-150">
-                                  <span className="font-bold text-slate-700">🕒 وقت فتح الموقع: </span>
-                                  <span>{sess.openTimeFormatted}</span>
-                                </div>
-                                <div className="bg-white/70 p-2 rounded-xl border border-slate-150">
-                                  <span className="font-bold text-slate-700">🚪 وقت الخروج / آخر نشاط: </span>
-                                  <span>{sess.isActive ? 'مستمرة في التصفح...' : sess.closeTimeFormatted}</span>
-                                </div>
-                              </div>
-
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* SUB-TAB 2: CHATBOT QUESTIONS LOG */}
-                {activitySubTab === 'chat' && (
-                  <div className="space-y-3">
-                    {/* Search filter */}
-                    <div className="relative">
-                      <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input
-                        type="text"
-                        value={chatSearchQuery}
-                        onChange={(e) => setChatSearchQuery(e.target.value)}
-                        placeholder="ابحث في أسئلة شيري أو كلمات معينة..."
-                        className="w-full pl-4 pr-10 py-2.5 rounded-xl border border-pink-200 bg-white text-xs font-medium focus:outline-none focus:border-pink-500"
-                      />
-                    </div>
-
-                    {chatLogList.filter(entry => {
-                      if (!chatSearchQuery.trim()) return true;
-                      const q = chatSearchQuery.toLowerCase();
-                      return (
-                        (entry.question && entry.question.toLowerCase().includes(q)) ||
-                        (entry.doctorName && entry.doctorName.toLowerCase().includes(q)) ||
-                        (entry.lectureTitle && entry.lectureTitle.toLowerCase().includes(q))
-                      );
-                    }).length === 0 ? (
-                      <div className="p-8 text-center bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-500">
-                        {chatSearchQuery ? 'لا توجد أسئلة تطابق بحثك.' : 'شيري لم تسأل الشات بوت أي سؤال بعد. كل أسئلتها هتتسجل هنا بنصها الكامل! 💬'}
-                      </div>
-                    ) : (
-                      <div className="space-y-3 max-h-[50vh] overflow-y-auto pr-1">
-                        {chatLogList.filter(entry => {
-                          if (!chatSearchQuery.trim()) return true;
-                          const q = chatSearchQuery.toLowerCase();
-                          return (
-                            (entry.question && entry.question.toLowerCase().includes(q)) ||
-                            (entry.doctorName && entry.doctorName.toLowerCase().includes(q)) ||
-                            (entry.lectureTitle && entry.lectureTitle.toLowerCase().includes(q))
-                          );
-                        }).map((entry, idx) => (
-                          <div
-                            key={entry.id || idx}
-                            className="p-4 rounded-2xl bg-white border border-pink-100 shadow-2xs space-y-2.5"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-pink-50 pb-2 text-xs">
-                              <div className="flex items-center gap-2">
-                                {entry.visitorRole === 'tarek' ? (
-                                  <span className="px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-bold text-[10px] shadow-2xs">
-                                    🔴 طارق (شوشي)
-                                  </span>
-                                ) : (
-                                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white font-bold text-[10px] shadow-2xs">
-                                    🟢 شيرين (توتي)
-                                  </span>
-                                )}
-                                <span className="font-bold text-slate-700">
-                                  سؤال #{chatLogList.length - idx}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                {entry.deviceType && (
-                                  <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
-                                    {entry.deviceType}
-                                  </span>
-                                )}
-                                <span className="text-[11px] font-mono text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">
-                                  {entry.dateFormatted}
-                                </span>
-                              </div>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                              <span className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 font-bold border border-purple-100">
-                                الدكتور: {entry.doctorName}
-                              </span>
-                              {entry.lectureTitle && (
-                                <span className="px-2 py-0.5 rounded-md bg-pink-50 text-pink-700 font-medium border border-pink-100">
-                                  الملف: {entry.lectureTitle}
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="bg-pink-50/50 p-3 rounded-xl border border-pink-100 text-xs sm:text-sm font-bold text-slate-800 leading-relaxed font-sans" dir="auto">
-                              "{entry.question}"
-                            </div>
-
-                            {entry.responseSnippet && (
-                              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-600 leading-relaxed max-h-32 overflow-y-auto" dir="auto">
-                                <span className="font-bold text-slate-700 block mb-1">رد الشات بوت:</span>
-                                <span className="line-clamp-4">{entry.responseSnippet}</span>
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* SUB-TAB 3: TELEGRAM PUSH NOTIFICATIONS */}
-                {activitySubTab === 'telegram' && (
-                  <div className="space-y-5 bg-white p-5 rounded-2xl border border-sky-200 shadow-sm">
-                    {/* Header Banner */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-sky-50 via-blue-50 to-indigo-50 p-4 rounded-xl border border-sky-200">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-sky-500 text-white flex items-center justify-center text-lg shadow-xs shrink-0">
-                          📲
-                        </div>
-                        <div>
-                          <h5 className="text-sm font-black text-slate-800">
-                            إشعارات تليجرام الفورية لطارق (Push Notifications — مجاني 100% للأبد)
-                          </h5>
-                          <p className="text-xs text-slate-500 mt-0.5">
-                            أول ما شيرين تفتح الموقع، تمتحن، أو تسأل الشات بوت، يجيلك إشعار فوري صوتي على موبايلك ولابتوبك لحظياً!
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className={`px-3 py-1 rounded-full text-xs font-bold border ${
-                          tgConfig.botToken && tgConfig.chatId 
-                            ? 'bg-emerald-100 text-emerald-800 border-emerald-300' 
-                            : 'bg-amber-100 text-amber-800 border-amber-300'
-                        }`}>
-                          {tgConfig.botToken && tgConfig.chatId ? '🟢 البوت مفعل وجاهز' : '🟡 بانتظار إدخال التوكن'}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Step-by-step Setup Guide */}
-                    <div className="p-4 bg-sky-50/60 rounded-xl border border-sky-200 space-y-2 text-xs text-slate-700">
-                      <p className="font-bold text-sky-900 flex items-center gap-1.5">
-                        <Sparkles className="w-4 h-4 text-sky-600" />
-                        <span>كيفية تفعيل البوت في 30 ثانية مجاناً 100%:</span>
-                      </p>
-                      <ol className="list-decimal list-inside space-y-1.5 pr-2">
-                        <li>
-                          افتح تليجرام وابحث عن <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" className="text-sky-600 font-bold underline">@BotFather</a>، ثم اكتب له: <code>/newbot</code>.
-                        </li>
-                        <li>
-                          اختر اسماً للبوت (مثلاً: <code>SheryStudyTrackerBot</code>)، وسيعطيك مباشرة رمز الـ <strong>API Token</strong> (انسخه وضعه بالأسفل).
-                        </li>
-                        <li>
-                          افتح البوت الجديد الذي أنشأته واضغط على <strong>Start</strong> (عشان يقدر يبعتلك رسائل).
-                        </li>
-                        <li>
-                          ابحث في تليجرام عن <a href="https://t.me/userinfobot" target="_blank" rel="noopener noreferrer" className="text-sky-600 font-bold underline">@userinfobot</a> واضغط <code>/start</code>، وسيعطيك رقم الـ <strong>Id</strong> الخاص بك (ضعه في خانة Chat ID).
-                        </li>
-                      </ol>
-                    </div>
-
-                    {/* Inputs */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                          رمز البوت (Telegram Bot Token):
-                        </label>
-                        <input
-                          type="password"
-                          placeholder="مثال: 7123456789:AAHk..."
-                          value={tgConfig.botToken}
-                          onChange={(e) => handleUpdateTgConfig({ botToken: e.target.value.trim() })}
-                          className="w-full p-2.5 rounded-xl border border-slate-200 focus:border-sky-500 focus:outline-none text-xs font-mono"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                          معرّف الشات الخاص بحضرتك (Your Chat ID):
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="مثال: 987654321"
-                          value={tgConfig.chatId}
-                          onChange={(e) => handleUpdateTgConfig({ chatId: e.target.value.trim() })}
-                          className="w-full p-2.5 rounded-xl border border-slate-200 focus:border-sky-500 focus:outline-none text-xs font-mono"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Notification Event Toggles */}
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                      <span className="text-xs font-bold text-slate-700 block">الإشعارات التي ترغب في استلامها على تليجرام:</span>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={tgConfig.notifyLogin}
-                            onChange={(e) => handleUpdateTgConfig({ notifyLogin: e.target.checked })}
-                            className="rounded text-sky-600 focus:ring-sky-500"
-                          />
-                          <span>🚪 إشعار لحظي عند فتح شيرين للموقع وكتابة «توتي» (مع الجهاز والـ IP)</span>
-                        </label>
-
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={tgConfig.notifyExams}
-                            onChange={(e) => handleUpdateTgConfig({ notifyExams: e.target.checked })}
-                            className="rounded text-sky-600 focus:ring-sky-500"
-                          />
-                          <span>📝 إشعار فوري عند إنهاء أي امتحان (MCQ أو مقالي) بالدرجة والنسبة</span>
-                        </label>
-
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={tgConfig.notifyChat}
-                            onChange={(e) => handleUpdateTgConfig({ notifyChat: e.target.checked })}
-                            className="rounded text-sky-600 focus:ring-sky-500"
-                          />
-                          <span>💬 إشعار فوري عند طرح أي سؤال على الشات بوت بنص السؤال والإجابة</span>
-                        </label>
-
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={tgConfig.notifySessionEnd}
-                            onChange={(e) => handleUpdateTgConfig({ notifySessionEnd: e.target.checked })}
-                            className="rounded text-sky-600 focus:ring-sky-500"
-                          />
-                          <span>⏱️ إشعار عند إغلاق الموقع بإجمالي مدة المذاكرة بالدقائق</span>
-                        </label>
-                      </div>
-                    </div>
-
-                    {/* Test Button & Status */}
-                    <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100">
-                      <button
-                        type="button"
-                        onClick={handleTestTelegram}
-                        disabled={tgTesting || !tgConfig.botToken || !tgConfig.chatId}
-                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-bold text-xs flex items-center gap-2 shadow-xs hover:opacity-95 transition-all cursor-pointer disabled:opacity-40"
-                      >
-                        <Send className={`w-3.5 h-3.5 ${tgTesting ? 'animate-spin' : ''}`} />
-                        <span>{tgTesting ? 'جاري الإرسال لتليجرام...' : 'إرسال رسالة تجريبية لتليجرام 🚀'}</span>
-                      </button>
-
-                      {tgTestResult && (
-                        <div className={`p-2 px-3 rounded-xl text-xs font-bold border flex items-center gap-1.5 ${
-                          tgTestResult.success 
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
-                            : 'bg-rose-50 text-rose-800 border-rose-200'
-                        }`}>
-                          {tgTestResult.success ? <Check className="w-4 h-4 text-emerald-600" /> : <AlertCircle className="w-4 h-4 text-rose-600" />}
-                          <span>{tgTestResult.message}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-              </div>
-            )}
+            {activeTab === 'activity' && <TelegramActivityPanel />}
 
             {/* TAB 8: Emails Dispatcher & Progress Reports */}
             {activeTab === 'emails' && (
@@ -1810,7 +1272,7 @@ export default function AdminDashboard({
                       <h4 className="text-base font-black text-slate-800 flex items-center gap-2">
                         <span>مركز التحكم في إشعارات ورسائل الإيميل لشيرين</span>
                         <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-200">
-                          🟢 متصل بـ shrieenabdella@gmail.com
+                          {emailServerReady === true ? `إعدادات إرسال متاحة • ${emailConfig.targetEmail}` : emailServerReady === false ? 'الإرسال يحتاج إعدادات السيرفر' : 'جاري فحص إعدادات البريد…'}
                         </span>
                       </h4>
                       <p className="text-xs text-slate-500 mt-0.5">
@@ -1860,7 +1322,7 @@ export default function AdminDashboard({
                       <input
                         type="email"
                         value={emailConfig.targetEmail}
-                        onChange={(e) => handleUpdateEmailConfig({ targetEmail: e.target.value })}
+                        readOnly
                         placeholder="shrieenabdella@gmail.com"
                         className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50 font-mono"
                       />
@@ -1869,36 +1331,20 @@ export default function AdminDashboard({
                     {/* CC to Tarek */}
                     <div>
                       <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                        إيميل طارق (نسخة للمتابعة السرية):
+                        إيميل طارق (نسخة من إعدادات السيرفر):
                       </label>
                       <input
                         type="email"
                         value={emailConfig.tarekEmail}
-                        onChange={(e) => handleUpdateEmailConfig({ tarekEmail: e.target.value })}
+                        readOnly
                         placeholder="ضع إيميلك لو تحب يوصلك نسخة"
                         className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50 font-mono"
                       />
                     </div>
                   </div>
 
-                  {/* Resend API Key (Optional) */}
-                  <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="text-[11px] text-slate-500">
-                      <strong>🔑 مفتاح Resend API المجاني (اختياري):</strong> يتيح إرسال 3,000 إيميل شهرياً لـ Inbox مباشرة.
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="password"
-                        value={emailConfig.resendApiKey}
-                        onChange={(e) => handleUpdateEmailConfig({ resendApiKey: e.target.value })}
-                        placeholder="re_..."
-                        className="px-3 py-1 text-xs rounded-xl border border-slate-200 bg-slate-50 font-mono w-48 sm:w-60"
-                      />
-                      <span className="text-[10px] text-slate-400">
-                        {emailConfig.resendApiKey ? '✅ مفعّل' : '(يمكن تركه فارغاً)'}
-                      </span>
-                    </div>
-                  </div>
+                  <p className="text-xs text-slate-500 border-t border-slate-100 pt-3">الإرسال الفعلي يحتاج إعدادات Resend وعنوان إرسال موثقاً على السيرفر. المستلم والنسخة يتحددان من إعدادات السيرفر. لن يظهر تأكيد نجاح إلا بعد قبول مزود البريد للرسالة.</p>
+
                 </div>
 
                 {/* Secret Custom Message Composer */}
@@ -1919,54 +1365,21 @@ export default function AdminDashboard({
                     <span className="text-xs font-bold text-slate-600 block">
                       ⚡ نماذج رسائل جاهزة سريعة (اضغط لتعبئة الرسالة فوراً):
                     </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <label className="text-xs text-slate-600">المود:
+                        <select aria-label="مود رسالة الإيميل" value={emailModeFilter} onChange={event => setEmailModeFilter(event.target.value)} className="block w-full mt-1 p-2 rounded-xl border border-pink-200">
+                          {['الكل', ...new Set(EMAIL_PRESETS.map(preset => preset.mode))].map(mode => <option key={mode}>{mode}</option>)}
+                        </select>
+                      </label>
+                      <label className="text-xs text-slate-600">الوقت أو المناسبة:
+                        <select aria-label="وقت رسالة الإيميل" value={emailTimeFilter} onChange={event => setEmailTimeFilter(event.target.value)} className="block w-full mt-1 p-2 rounded-xl border border-pink-200">
+                          {['الكل', ...new Set(EMAIL_PRESETS.map(preset => preset.time))].map(time => <option key={time}>{time}</option>)}
+                        </select>
+                      </label>
+                    </div>
                     <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEmailSubject('🌸 إشعار تفوق أكاديمي من المنظومة — Shery\'s World');
-                          setEmailHeadline('مرحباً دكتورة شيرين روح قلب طارق 🌸');
-                          setEmailMessage('رصدت منظومة المتابعة الذكية اليوم تميزكِ الاستثنائي وإنجازكِ المشرف في مذاكرة الكيمياء العضوية.\nاستمري بهذا الشغف والإتقان.. فخورون بيكي جداً وواثقين إنك هتكوني أشطر وأحلى دكتورة كيمياء في الدنيا! 💍✨');
-                        }}
-                        className="px-2.5 py-1 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-bold border border-pink-200 transition-colors"
-                      >
-                        🌟 تشجيع وفخر بتفوق اليوم
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEmailSubject('☕ تنبيه استراحة ورواقان من المنظومة — Shery\'s World');
-                          setEmailHeadline('توصية نظام المتابعة الأكاديمية 🌸');
-                          setEmailMessage('لقد بذلتِ مجهوداً رائعاً وتركيزاً عالياً في المذاكرة اليوم.\nتنصحكِ المنظومة بأخذ قسط من الراحة وشرب مشروبك المفضل، واستعادة طاقتك برواقان قبل استكمال الجلسة القادمة. عاش يا دكتورة قلبي! 💕');
-                        }}
-                        className="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-bold border border-purple-200 transition-colors"
-                      >
-                        ☕ استراحة ورواقان
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEmailSubject('💌 رسالة خاصة موجهة من م/ الطارق — Shery\'s World');
-                          setEmailHeadline('رسالة حب ودعم من حبيبك طارق 💍');
-                          setEmailMessage('كل خطوة وكل مسألة وكل صفحة بتذاكريها بتكبري في عيني وبكون أسعد إنسان في الدنيا بيكي.\nأنا في ضهرك وسندك في كل ثانية.. شدي حيلك ومتقلقيش من أي حاجة أبداً يا روحي. بحبك فخري وسندي ❤️');
-                        }}
-                        className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold border border-rose-200 transition-colors"
-                      >
-                        💍 رسالة حب خاصة من طارق
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEmailSubject('🧪 إشعار الاستعداد للاختبار القادم — Shery\'s World');
-                          setEmailHeadline('مستوى الاستيعاب الأكاديمي ممتاز 🌟');
-                          setEmailMessage('مؤشرات الأداء تدل على جاهزيتكِ التامة للاختبار القادم.\nراجعي ملخص مساقط نيومان وفيشر وقواعد CIP بهدوء.. وبالتوفيق والدرجات النهائية دائماً يا دكتورة شيرين! 🏆');
-                        }}
-                        className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200 transition-colors"
-                      >
-                        🧪 تحفيز للاختبار القادم
-                      </button>
+                      {EMAIL_PRESETS.filter(preset => (emailModeFilter === 'الكل' || preset.mode === emailModeFilter) && (emailTimeFilter === 'الكل' || preset.time === emailTimeFilter)).map(preset => <button key={preset.id} type="button" onClick={() => { setEmailSubject(preset.subject);setEmailHeadline(preset.headline);setEmailMessage(preset.message); }} className="px-3 py-2 rounded-xl bg-pink-50 border border-pink-200 text-pink-700 text-xs font-bold">{preset.label}</button>)}
+                      {!EMAIL_PRESETS.some(preset => (emailModeFilter === 'الكل' || preset.mode === emailModeFilter) && (emailTimeFilter === 'الكل' || preset.time === emailTimeFilter)) && <p className="text-xs text-slate-500">لا يوجد قالب لهذا الاختيار؛ اختار وقتاً آخر أو اكتب رسالتك.</p>}
                     </div>
                   </div>
 
@@ -2065,10 +1478,11 @@ export default function AdminDashboard({
                     <div className="rounded-2xl border border-slate-200 overflow-hidden shadow-sm max-w-xl mx-auto bg-white">
                       <iframe
                         title="معاينة الإيميل"
+                        sandbox=""
                         srcDoc={buildSystemEmailHtml({
                           title: emailSubject,
                           headline: emailHeadline,
-                          messageHtml: emailMessage.replace(/\n/g, '<br>'),
+                          messageHtml: emailTextToHtml(emailMessage),
                           badge: 'إشعار صادر عن منظومة المتابعة الأكاديمية'
                         })}
                         className="w-full h-96 border-0"

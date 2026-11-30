@@ -1,105 +1,37 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import { Heart, Sparkles, Lock, ArrowLeft, ShieldCheck, KeyRound } from 'lucide-react';
-import { setVisitorIdentity, getDeviceInfo, fetchIpLocation } from '../services/activityTracker.js';
-import { notifySheryLogin } from '../services/telegramService.js';
+import { setVisitorIdentity, getDeviceInfo } from '../services/activityTracker.js';
+import { notifySheryLogin, authorizeVisitor } from '../services/telegramService.js';
 
 export default function LoveGateModal({ isOpen, onUnlock }) {
   const [nicknameInput, setNicknameInput] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [isVerifying, setIsVerifying] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [welcomeText, setWelcomeText] = useState('');
 
+  useEffect(() => {
+    if (isOpen) { setIsSuccess(false);setIsVerifying(false);setErrorMsg('');setNicknameInput(''); }
+  }, [isOpen]);
   if (!isOpen) return null;
 
-  const handleVerify = (e) => {
+  const handleVerify = async (e) => {
     e.preventDefault();
-    const clean = nicknameInput.trim().toLowerCase();
-
-    // Normalizations for Arabic letters
-    const normalized = clean
-      .replace(/ى/g, 'ي')
-      .replace(/ة/g, 'ه')
-      .replace(/أ|إ|آ/g, 'ا');
-
-    // 1. Dr. Shireen (Shery) -> entered "توتي"
-    if (normalized === 'توتي') {
+    if (isVerifying || isSuccess) return;
+    setIsVerifying(true);setErrorMsg('');
+    try {
+      const result = await authorizeVisitor(nicknameInput.trim());
+      const role = result.visitor.role;
+      const label = role === 'tarek' ? 'الباشمهندس طارق' : 'دكتورة شيرين';
+      setVisitorIdentity({ role, label, color: role === 'tarek' ? 'red' : 'green' });
       setIsSuccess(true);
-      setWelcomeText('أهلاً بروح قلب وعيون حبيبك طارق! 💍🌸 نورتي عالمك الخاص يا شيري.. ربنا يوفقك وتكوني أشطر دكتورة في الدنيا!');
-      setVisitorIdentity({
-        role: 'shery',
-        nickname: 'توتي',
-        label: 'دكتورة شيرين (توتي)',
-        color: 'green'
-      });
-
-      // Send instant push notification to Tarek's Telegram
-      try {
-        const dev = getDeviceInfo();
-        fetchIpLocation().then(ipData => {
-          notifySheryLogin({
-            role: 'shery',
-            nickname: 'توتي',
-            deviceInfo: dev,
-            location: ipData.location,
-            ip: ipData.ip
-          });
-        });
-      } catch (e) {}
-
-      confetti({
-        particleCount: 80,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: ['#ec4899', '#f43f5e', '#10b981', '#fb7185']
-      });
-
-      setTimeout(() => {
-        onUnlock('shery');
-      }, 1400);
-      return;
-    }
-
-    // 2. Eng. Tarek -> entered "شوشي"
-    if (normalized === 'شوشي') {
-      setIsSuccess(true);
-      setWelcomeText('أهلاً بيك يا باشمهندس طارق! 👑❤️ تم تأكيد هويتك، وجلساتك مسجلة باللون الأحمر المميز.');
-      setVisitorIdentity({
-        role: 'tarek',
-        nickname: 'شوشي',
-        label: 'الباشمهندس طارق (شوشي)',
-        color: 'red'
-      });
-
-      // Send instant push notification to Tarek's Telegram
-      try {
-        const dev = getDeviceInfo();
-        fetchIpLocation().then(ipData => {
-          notifySheryLogin({
-            role: 'tarek',
-            nickname: 'شوشي',
-            deviceInfo: dev,
-            location: ipData.location,
-            ip: ipData.ip
-          });
-        });
-      } catch (e) {}
-
-      confetti({
-        particleCount: 60,
-        spread: 60,
-        origin: { y: 0.6 },
-        colors: ['#ef4444', '#dc2626', '#b91c1c']
-      });
-
-      setTimeout(() => {
-        onUnlock('tarek');
-      }, 1200);
-      return;
-    }
-
-    // Invalid input
-    setErrorMsg('اسم دلع حبيبك مش مظبوط يا روحي! 🌸 افتكري بتناديله بإيه وماتنسيش حبيبك 💍');
+      setWelcomeText(role === 'tarek' ? 'أهلاً بيك يا باشمهندس طارق! 👑❤️' : 'أهلاً بروح قلب طارق يا شيري! 💍🌸 ربنا يوفقك في مذاكرتك.');
+      notifySheryLogin({ role, label, deviceInfo: getDeviceInfo(), location: result.location });
+      confetti({ particleCount: 60, spread: 65, colors: ['#ec4899', '#10b981', '#fb7185'] });
+      setTimeout(() => onUnlock(role), 800);
+    } catch (error) { setErrorMsg(error.message || 'تعذر تسجيل الدخول؛ حاولي مرة أخرى.'); }
+    finally { setIsVerifying(false); }
   };
 
   return (
@@ -163,6 +95,7 @@ export default function LoveGateModal({ isOpen, onUnlock }) {
 
             <button
               type="submit"
+              disabled={isVerifying || isSuccess}
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white font-black text-sm shadow-lg shadow-pink-200 hover:shadow-xl hover:opacity-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               <span>دخول المنصة يا روح قلبي 🌸✨</span>
