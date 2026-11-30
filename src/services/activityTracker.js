@@ -4,12 +4,13 @@ const CHATBOT_LOG_KEY = 'shery_study_chat_log';
 const VISITOR_KEY = 'shery_current_visitor';
 const CURRENT_KEY = 'shery_current_session_id';
 let tracker = null;
+let visitorMemory = null;
 const date = value => new Date(value).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' });
 const duration = ms => `${Math.floor(ms / 60000)} دقيقة و${Math.floor(ms / 1000) % 60} ثانية`;
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch { return fallback; } };
 function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
-export function getVisitorIdentity() { try { return JSON.parse(sessionStorage.getItem(VISITOR_KEY)); } catch { return null; } }
-export function setVisitorIdentity(visitor) { try { sessionStorage.setItem(VISITOR_KEY, JSON.stringify(visitor)); } catch {} }
+export function getVisitorIdentity() { try { return JSON.parse(sessionStorage.getItem(VISITOR_KEY)) || visitorMemory; } catch { return visitorMemory; } }
+export function setVisitorIdentity(visitor) { visitorMemory = visitor;try { sessionStorage.setItem(VISITOR_KEY, JSON.stringify(visitor)); } catch {} }
 export function getSessionsLog() { return read(SESSIONS_KEY, []); }
 export function getChatbotLog() { return read(CHATBOT_LOG_KEY, []); }
 export function clearActivityLogs() { localStorage.removeItem(SESSIONS_KEY);localStorage.removeItem(CHATBOT_LOG_KEY); }
@@ -29,7 +30,7 @@ export function initSessionTracker() {
   const now = Date.now();
   const id = crypto.randomUUID();
   tracker = { id, started: now, visibleSince: document.visibilityState === 'visible' ? now : null, activeMs: 0, ended: false };
-  sessionStorage.setItem(CURRENT_KEY, id);
+  try { sessionStorage.setItem(CURRENT_KEY, id); } catch {}
   const device = getDeviceInfo();
   const entry = { id, visitorRole: visitor.role, visitorLabel: visitor.label, visitorColor: visitor.color, openTimestamp: now, openTimeFormatted: date(now), lastActiveTimestamp: now, isActive: true, durationFormatted: 'نشطة حالياً', deviceType: device.deviceType, deviceDetails: device.fullDescription, screenResolution: device.screenResolution };
   write(SESSIONS_KEY, [entry, ...getSessionsLog()].slice(0, 200));

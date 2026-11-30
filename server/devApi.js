@@ -5,7 +5,7 @@ export function localApiPlugin(environment) {
   return {
     name: 'local-study-api',
     configureServer(server) {
-      for (const key of ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'STUDY_ADMIN_PIN', 'STUDY_TAREK_CODE', 'STUDY_SHERY_CODE', 'RESEND_API_KEY', 'RESEND_FROM_EMAIL', 'STUDY_EMAIL_TO', 'STUDY_EMAIL_CC']) {
+      for (const key of ['STUDY_SESSION_SECRET', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'STUDY_ADMIN_PIN', 'STUDY_TAREK_CODE', 'STUDY_SHERY_CODE', 'RESEND_API_KEY', 'RESEND_FROM_EMAIL', 'STUDY_EMAIL_TO', 'STUDY_EMAIL_CC']) {
         if (environment[key]) process.env[key] = environment[key];
       }
       server.middlewares.use(async (req, res, next) => {

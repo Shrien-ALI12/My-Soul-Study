@@ -10,6 +10,9 @@ Set these variables on Vercel, for each deployment environment used:
 
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
 - `STUDY_ADMIN_PIN`: the private administrator login code
+- `STUDY_SESSION_SECRET`: optional stable cookie signing secret. Without it, an
+  available server bot token or Resend API key signs sessions. A short admin PIN
+  is never used as a signing secret.
 - `STUDY_TAREK_CODE`, `STUDY_SHERY_CODE`: optional private gate codes. Replace the
   old nickname defaults for an actually private deployment.
 - `RESEND_API_KEY`, `RESEND_FROM_EMAIL`: email API key and a sender address on a
@@ -25,6 +28,13 @@ variable afterwards. No token is returned by either API or embedded in client JS
 
 Email sending now fails explicitly when configuration is missing or the provider
 rejects delivery. A provider accepting a message does not guarantee inbox placement.
+
+The nickname study gate does not depend on Telegram configuration. If no signing
+secret is available, the study UI can open but notifications remain queued. When
+the API is unavailable, built-in nicknames can open the local bundled study UI;
+this is a convenience gate, not a private-content authentication boundary. It never
+grants administrator or server API access. Explicit invalid-code responses are
+still rejected. Administration always requires server verification and its PIN.
 
 ## Captured activity
 

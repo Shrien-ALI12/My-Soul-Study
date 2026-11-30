@@ -150,7 +150,7 @@ export default function App() {
   const [isContactOpen, setIsContactOpen] = useState(false);
   const [isGateOpen, setIsGateOpen] = useState(() => {
     if (typeof window === 'undefined') return false;
-    return !sessionStorage.getItem('shery_study_gate_unlocked');
+    try { return !sessionStorage.getItem('shery_study_gate_unlocked'); } catch { return true; }
   });
 
   const [isDarkMode, setIsDarkMode] = useState(() => getPreferredTheme() === 'dark');
@@ -721,7 +721,7 @@ export default function App() {
       <LoveGateModal
         isOpen={isGateOpen}
         onUnlock={() => {
-          sessionStorage.setItem('shery_study_gate_unlocked', 'true');
+          try { sessionStorage.setItem('shery_study_gate_unlocked', 'true'); } catch {}
           setIsGateOpen(false);
         }}
       />

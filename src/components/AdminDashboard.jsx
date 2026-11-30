@@ -292,7 +292,7 @@ export default function AdminDashboard({
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    try { await authorizeVisitor(pinInput.trim()); setIsAuthenticated(true);setAuthError(false);setPinInput(''); }
+    try { await authorizeVisitor(pinInput.trim(), { requireAdmin: true }); setIsAuthenticated(true);setAuthError(false);setPinInput(''); }
     catch (error) { setAuthError(error.message || "تعذر تسجيل الدخول."); }
   };
 

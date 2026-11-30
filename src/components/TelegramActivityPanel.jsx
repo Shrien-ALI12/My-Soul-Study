@@ -8,7 +8,7 @@ export default function TelegramActivityPanel() {
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let active = true;
-    getTelegramServerStatus().then(() => { if (active) setStatus('إعدادات السيرفر موجودة؛ الوصول الفعلي يظهر في سجل التسليم.'); }).catch(error => { if (active) setStatus(error.message); });
+    getTelegramServerStatus().then(result => { if (active) setStatus(result.configured ? 'إعدادات السيرفر موجودة؛ الوصول الفعلي يظهر في سجل التسليم.' : 'الدخول متاح؛ إعدادات تليجرام لم تكتمل على السيرفر بعد.'); }).catch(error => { if (active) setStatus(error.message); });
     const timer = setInterval(() => setDelivery(getTelegramDeliveryState()), 2000);
     return () => { active = false;clearInterval(timer); };
   }, []);

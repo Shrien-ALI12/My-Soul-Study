@@ -6,6 +6,9 @@ const receipts = new Map();
 const limits = new Map();
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const time = value => new Date(value).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' });
+const normalizeCode = value => String(value || '').trim().toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+function sessionSecret() { return process.env.STUDY_SESSION_SECRET?.trim() || process.env.TELEGRAM_BOT_TOKEN?.trim() || process.env.RESEND_API_KEY?.trim(); }
+function decodeLocation(value) { try { return decodeURIComponent(String(value || '')); } catch { return ''; } }
 function sign(value, secret) { return createHmac('sha256', secret).update(value).digest('base64url'); }
 function issue(visitor, secret) {
   const payload = Buffer.from(JSON.stringify({ ...visitor, exp: Date.now() + 12 * 3600000 })).toString('base64url');
@@ -27,7 +30,7 @@ function allowedOrigin(req) {
   if (!origin) return true; // Non-browser clients still require a signed session.
   try { return new URL(origin).host === req.headers.host; } catch { return false; }
 }
-export function getRequestVisitor(req) { return process.env.TELEGRAM_BOT_TOKEN ? readVisitor(req, process.env.TELEGRAM_BOT_TOKEN.trim()) : null; }
+export function getRequestVisitor(req) { const secret = sessionSecret();return secret ? readVisitor(req, secret) : null; }
 export function isAllowedOrigin(req) { return allowedOrigin(req); }
 function permit(key, maximum) {
   const now = Date.now();
@@ -71,30 +74,35 @@ export default async function handler(req, res) {
   if (!allowedOrigin(req)) return res.status(403).json({ error: 'الطلب من مصدر غير مسموح.' });
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
   const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
-  if (!token || !chatId) return res.status(503).json({ error: 'أضف TELEGRAM_BOT_TOKEN وTELEGRAM_CHAT_ID إلى إعدادات السيرفر.' });
-  let visitor = readVisitor(req, token);
+  const secret = sessionSecret();
+  let visitor = secret ? readVisitor(req, secret) : null;
   if (req.method === 'GET') {
     if (!visitor?.admin) return res.status(401).json({ error: 'دخول الإدارة مطلوب.' });
-    return res.status(200).json({ configured: true, authenticated: true, channel: 'telegram' });
+    return res.status(200).json({ configured: !!(token && chatId), authenticated: true, channel: 'telegram' });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
   let body = req.body;
   try { if (typeof body === 'string') body = JSON.parse(body); } catch { return res.status(400).json({ error: 'Invalid JSON' }); }
   if (!body || Buffer.byteLength(JSON.stringify(body)) > 100000) return res.status(413).json({ error: 'الطلب أكبر من الحد المسموح.' });
+  if (body.action === 'sessionStatus') return res.status(200).json({ sessionAuthenticated: !!visitor, telemetryConfigured: !!(token && chatId) });
   const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'local').split(',')[0];
   if (body.action === 'authorize') {
     if (!permit('login:' + ip, 15)) return res.status(429).json({ error: 'محاولات دخول كثيرة؛ انتظر دقيقة.' });
-    const code = String(body.code || '').trim().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+    const code = normalizeCode(body.code);
     const adminPin = process.env.STUDY_ADMIN_PIN?.trim();
-    const admin = !!adminPin && code === adminPin;
-    const role = admin || code === (process.env.STUDY_TAREK_CODE || 'شوشي') ? 'tarek' : code === (process.env.STUDY_SHERY_CODE || 'توتي') ? 'shery' : null;
+    if (body.requireAdmin && !adminPin) return res.status(503).json({ error: 'رقم دخول الإدارة غير مضبوط على السيرفر؛ أضف STUDY_ADMIN_PIN.' });
+    const admin = !!adminPin && code === normalizeCode(adminPin);
+    if (body.requireAdmin && !admin) return res.status(401).json({ error: 'بيانات دخول الإدارة غير صحيحة.' });
+    if (admin && !secret) return res.status(503).json({ error: 'حماية جلسة الإدارة تحتاج STUDY_SESSION_SECRET أو مفتاح مزود على السيرفر.' });
+    const role = admin || code === normalizeCode(process.env.STUDY_TAREK_CODE || 'شوشي') ? 'tarek' : code === normalizeCode(process.env.STUDY_SHERY_CODE || 'توتي') ? 'shery' : null;
     if (!role) return res.status(401).json({ error: 'بيانات الدخول غير صحيحة.' });
     visitor = { id: admin && visitor ? visitor.id : randomUUID(), role: admin && visitor ? visitor.role : role, admin };
-    res.setHeader('Set-Cookie', `${COOKIE}=${issue(visitor, token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
-    return res.status(200).json({ success: true, visitor: { id: visitor.id, role: visitor.role }, location: {
-      ip, city: decodeURIComponent(String(req.headers['x-vercel-ip-city'] || '')), country: String(req.headers['x-vercel-ip-country'] || 'غير معروف')
+    if (secret) res.setHeader('Set-Cookie', `${COOKIE}=${issue(visitor, secret)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
+    return res.status(200).json({ success: true, adminAuthenticated: admin, sessionAuthenticated: !!secret, telemetryConfigured: !!(token && chatId), visitor: { id: visitor.id, role: visitor.role }, location: {
+      ip, city: decodeLocation(req.headers['x-vercel-ip-city']), country: String(req.headers['x-vercel-ip-country'] || 'غير معروف')
     } });
   }
+  if (!token || !chatId) return res.status(503).json({ error: 'الإشعارات غير مهيأة بعد؛ أضف TELEGRAM_BOT_TOKEN وTELEGRAM_CHAT_ID إلى إعدادات السيرفر.' });
   if (!visitor) return res.status(401).json({ error: 'انتهت جلسة الدخول؛ افتح بوابة الموقع مرة أخرى.' });
   if (!permit('events:' + ip, 50)) return res.status(429).json({ error: 'انتظر قبل الدفعة التالية.', retryAfter: 60 });
   if (!Array.isArray(body.events) || !body.events.length || body.events.length > 30) return res.status(400).json({ error: 'أحداث غير صالحة.' });

@@ -57,7 +57,7 @@ async function intercept(params) {
  let response,code=200;
  if(url.pathname==='/api/telegram') {
   if(params.request.method==='GET')response={configured:true,authenticated:true};
-  else if(body.action==='authorize')response={success:true,visitor:{id:'mock-visitor',role:'shery'},location:{ip:'192.0.2.1',country:'Test'}};
+  else if(body.action==='authorize')response={success:true,adminAuthenticated:!!body.requireAdmin,sessionAuthenticated:true,telemetryConfigured:true,visitor:{id:'mock-visitor',role:'shery'},location:{ip:'192.0.2.1',country:'Test'}};
   else {events.push(...(body.events||[]));response={success:true,accepted:(body.events||[]).map(e=>e.id),messageId:123};}
  } else if(url.pathname==='/api/send-email') {
   if(params.request.method==='GET')response={configured:true,targetEmail:'shery@mock.test',tarekEmail:''};

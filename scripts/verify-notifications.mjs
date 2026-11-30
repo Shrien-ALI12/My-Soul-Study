@@ -22,6 +22,30 @@ async function run(handler, req) {
   const res = { setHeader: (key, value) => { result.headers[key] = value; }, status: code => { result.code = code;return res; }, json: body => { result.body = body;return res; } };
   await handler(req, res);return result;
 }
+// Study access must not depend on any notification-provider settings.
+delete process.env.TELEGRAM_BOT_TOKEN;delete process.env.TELEGRAM_CHAT_ID;delete process.env.STUDY_ADMIN_PIN;delete process.env.STUDY_SESSION_SECRET;
+const unconfigured = await run(telegram, request('POST', { action: 'authorize', code: '  توتى  ' }));
+assert.equal(unconfigured.code, 200);
+assert.equal(unconfigured.body.visitor.role, 'shery');
+assert.equal(unconfigured.body.sessionAuthenticated, false);
+assert.equal(unconfigured.body.telemetryConfigured, false);
+assert.equal(unconfigured.headers['Set-Cookie'], undefined);
+assert.equal((await run(telegram, request('POST', { action: 'authorize', code: 'شوشي' }))).code, 200);
+assert.equal((await run(telegram, request('POST', { action: 'authorize', code: 'wrong' }))).code, 401);
+assert.equal((await run(telegram, request('POST', { action: 'authorize', code: 'توتي', requireAdmin: true }))).code, 503);
+assert.equal(calls.length, 0, 'Logging into study pages never sends a provider request');
+process.env.STUDY_ADMIN_PIN = 'mock-admin-pin';
+assert.equal((await run(telegram, request('POST', { action: 'authorize', code: 'mock-admin-pin', requireAdmin: true }))).code, 503, 'A PIN alone must not become a cookie signing secret');
+process.env.STUDY_SESSION_SECRET = 'independent-mock-session-secret';
+const pinOnly = await run(telegram, request('POST', { action: 'authorize', code: 'mock-admin-pin', requireAdmin: true }));
+assert.equal(pinOnly.code, 200);
+assert.equal(pinOnly.body.adminAuthenticated, true);
+assert.equal((await run(telegram, request('GET', {}, pinOnly.headers['Set-Cookie'].split(';')[0]))).body.configured, false);
+delete process.env.STUDY_SESSION_SECRET;
+process.env.TELEGRAM_BOT_TOKEN = 'mock-server-token';
+const tokenOnly = await run(telegram, request('POST', { action: 'authorize', code: 'توتي' }));
+assert.equal(tokenOnly.code, 200);assert.equal(tokenOnly.body.sessionAuthenticated, true);assert.equal(tokenOnly.body.telemetryConfigured, false);
+process.env.TELEGRAM_CHAT_ID = 'mock-chat';
 const auth = await run(telegram, request('POST', { action: 'authorize', code: 'توتي' }));
 assert.equal(auth.code, 200);
 assert.ok(auth.headers['Set-Cookie'].includes('HttpOnly; SameSite=Strict'));
@@ -132,4 +156,33 @@ assert.equal(captured.filter(event => event.type === 'session_end').length, 1);
 assert.equal(captured.filter(event => event.type === 'session_pause').length, 1);
 cleanup();assert.equal(page.listenerCount, 0);assert.equal(browser.listenerCount, 0);assert.equal(intervals, 0);
 globalThis.setInterval = originalInterval;globalThis.clearInterval = originalClear;
+// Offline/local study entry cannot grant admin access or cause a login loop.
+let authRequests = 0;
+globalThis.fetch = async () => { authRequests++;return { ok: false, status: 503, json: async () => ({ error: 'Provider not configured' }) }; };
+const localEntry = await service.authorizeVisitor('توتي');
+assert.equal(localEntry.visitor.role, 'shery');assert.equal(localEntry.sessionAuthenticated, false);
+await assert.rejects(() => service.authorizeVisitor('شوشي', { requireAdmin: true }));
+await assert.rejects(() => service.authorizeVisitor('wrong'));
+globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({ error: 'Wrong code' }) });
+await assert.rejects(() => service.authorizeVisitor('توتي'), /Wrong code/, 'A rejected code must never fall back locally');
+globalThis.fetch = async () => { throw Error('Network offline'); };
+assert.equal((await service.authorizeVisitor('شوشي')).visitor.role, 'tarek');
+await assert.rejects(() => service.authorizeVisitor('شوشي', { requireAdmin: true }));
+assert.equal(service.getTelegramDeliveryState().pending, 0);
+service.trackActivity('action', { label: 'offline study event' });
+let telemetrySends = 0;
+globalThis.fetch = async (_url, options) => {
+  const body = JSON.parse(options.body);
+  if (body.action === 'sessionStatus') return { ok: true, status: 200, json: async () => ({ telemetryConfigured: false, sessionAuthenticated: false }) };
+  telemetrySends++;throw Error('No notification sends expected while unconfigured');
+};
+await service.flushTelegramQueue({ force: true });
+assert.equal(telemetrySends, 0);assert.equal(service.getTelegramDeliveryState().pending, 1);
+globalThis.fetch = async (_url, options) => {
+  const body = JSON.parse(options.body);
+  if (body.action === 'sessionStatus') return { ok: true, status: 200, json: async () => ({ telemetryConfigured: true, sessionAuthenticated: true }) };
+  telemetrySends++;return { ok: true, status: 200, json: async () => ({ success: true, accepted: body.events.map(e => e.id), messageId: 12 }) };
+};
+await service.flushTelegramQueue({ force: true });
+assert.equal(telemetrySends, 1);assert.equal(service.getTelegramDeliveryState().pending, 0);
 console.log('PASS: authenticated server-only credentials, origin checks, role protection, event deduplication, intact long reports, real email acknowledgements, secret redaction and persistent retry queue. No external messages sent.');

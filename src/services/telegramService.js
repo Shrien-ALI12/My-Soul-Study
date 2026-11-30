@@ -2,6 +2,7 @@
 const CONFIG_KEY = 'shery_telegram_config_v2';
 const QUEUE_KEY = 'shery_telegram_outbox_v2';
 const LOG_KEY = 'shery_telegram_delivery_v2';
+const AUTH_STATE_KEY = 'shery_notification_auth_v1';
 const defaults = { enabled: true, notifyLogin: true, notifyExams: true, notifyChat: true, notifySessionEnd: true, notifyActions: true };
 let memoryQueue;
 let inFlight = null;
@@ -9,6 +10,11 @@ const inFlightIds = new Set();
 let retryAt = 0;
 let flushTimer = null;
 let lastAttemptAt = 0;
+let authState;
+let authProbe = null;
+let nextAuthProbeAt = 0;
+function getAuthState() { try { return sessionStorage.getItem(AUTH_STATE_KEY) || authState; } catch { return authState; } }
+function setAuthState(value) { authState = value;try { sessionStorage.setItem(AUTH_STATE_KEY, value); } catch {} }
 function scheduleFlush() {
   if (flushTimer || !queue().length) return;
   flushTimer = setTimeout(() => { flushTimer = null; void flushTelegramQueue(); }, Math.max(200, 1100 - (Date.now() - lastAttemptAt)));
@@ -53,13 +59,38 @@ export function trackActivity(type, details = {}, options = {}) {
   else scheduleFlush();
   return event.id;
 }
-export async function authorizeVisitor(code) {
-  const response = await fetch('/api/telegram', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'authorize', code }), signal: AbortSignal.timeout(12000) });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.success) throw new Error(data.error || 'تعذر تسجيل الدخول.');
+function rememberVisitor(data) {
   retryAt = 0;lastError = '';
-  sessionStorage.setItem('shery_authorized_visitor', JSON.stringify(data.visitor));
+  const pending = data.sessionAuthenticated === false || data.telemetryConfigured === false;
+  setAuthState(pending ? 'pending' : 'ready');
+  nextAuthProbeAt = 0;
+  try { sessionStorage.setItem('shery_authorized_visitor', JSON.stringify(data.visitor)); } catch {}
+  if (pending) lastError = 'المذاكرة متاحة؛ الإشعارات في الانتظار لحين تجهيز الربط والاتصال بالسيرفر.';
   return data;
+}
+function localStudyEntry(code) {
+  // This only opens the bundled study UI. It never grants server/admin access.
+  const normalized = String(code || '').trim().toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+  const role = normalized === 'توتي' ? 'shery' : normalized === 'شوشي' ? 'tarek' : null;
+  return role ? rememberVisitor({ success: true, sessionAuthenticated: false, telemetryConfigured: false, visitor: { id: crypto.randomUUID(), role } }) : null;
+}
+export async function authorizeVisitor(code, { requireAdmin = false } = {}) {
+  let response;
+  try {
+    response = await fetch('/api/telegram', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'authorize', code, requireAdmin }), signal: AbortSignal.timeout(12000) });
+  } catch {
+    const entry = !requireAdmin && localStudyEntry(code);
+    if (entry) return entry;
+    throw new Error('تعذر الاتصال للتحقق من الدخول؛ راجع الاتصال وحاول مرة أخرى.');
+  }
+  const data = await response.json().catch(() => ({}));
+  if (requireAdmin && response.ok && data.adminAuthenticated !== true) throw new Error(data.error || 'يلزم إدخال بيانات دخول الإدارة الصحيحة.');
+  if (response.ok && data.success && data.visitor?.id && ['shery', 'tarek'].includes(data.visitor.role)) return rememberVisitor(data);
+  if (!requireAdmin && (response.status >= 500 || [404, 405].includes(response.status) || (response.ok && !data.success))) {
+    const entry = localStudyEntry(code);
+    if (entry) return entry;
+  }
+  throw new Error(data.error || 'تعذر تسجيل الدخول؛ تأكد من بياناتك وحاول مرة أخرى.');
 }
 export async function getTelegramServerStatus() {
   const response = await fetch('/api/telegram', { credentials: 'same-origin', signal: AbortSignal.timeout(10000) });
@@ -67,7 +98,26 @@ export async function getTelegramServerStatus() {
   if (!response.ok) throw Error(data.error || 'تعذر فحص إعدادات السيرفر.');
   return data;
 }
+async function resumeNotificationSession(force) {
+  if (authProbe) return authProbe;
+  if (!force && Date.now() < nextAuthProbeAt) return null;
+  nextAuthProbeAt = Date.now() + 30000;
+  authProbe = (async () => {
+    try {
+      const response = await fetch('/api/telegram', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sessionStatus' }), signal: AbortSignal.timeout(8000) });
+      const data = await response.json();
+      if (response.ok && data.telemetryConfigured) {
+        if (data.sessionAuthenticated) { setAuthState('ready');return flushTelegramQueue({ force: true }); }
+        window.dispatchEvent(new Event('shery:auth-required'));
+      }
+    } catch { /* Study access remains available while the API is unavailable. */ }
+    finally { authProbe = null; }
+    return null;
+  })();
+  return authProbe;
+}
 export function flushTelegramQueue({ keepalive = false, force = false } = {}) {
+  if (getAuthState() === 'pending') return keepalive ? Promise.resolve(null) : resumeNotificationSession(force);
   if (inFlight && !keepalive) return inFlight;
   if (!force && !keepalive && Date.now() - lastAttemptAt < 1100) { scheduleFlush();return Promise.resolve(null); }
   if (!queue().length || (!force && Date.now() < retryAt) || !getTelegramConfig().enabled) return Promise.resolve(null);
@@ -85,8 +135,8 @@ export function flushTelegramQueue({ keepalive = false, force = false } = {}) {
     try {
       const response = await fetch('/api/telegram', { method: 'POST', credentials: 'same-origin', keepalive, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events: batch }), signal: AbortSignal.timeout(20000) });
       const result = await response.json().catch(() => ({}));
-      if (response.status === 401) {
-        sessionStorage.removeItem('shery_study_gate_unlocked');
+      if (response.status === 401 && getAuthState() !== 'pending') {
+        try { sessionStorage.removeItem('shery_study_gate_unlocked'); } catch {}
         window.dispatchEvent(new Event('shery:auth-required'));
       }
       if (!response.ok || !result.success || !Array.isArray(result.accepted)) {
