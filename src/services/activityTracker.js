@@ -42,8 +42,8 @@ async function postToCloud(payload) {
       method: 'POST',
       headers,
       body: JSON.stringify(payload)
-    }).catch(() => {});
-  } catch {}
+    }).catch(() => { });
+  } catch { }
 }
 
 function formatArabicDate(date) {
@@ -450,8 +450,8 @@ export async function syncWithCloudSessions() {
 
     const res = await fetch('/api/sessions', { headers });
     if (!res.ok) {
-      return { 
-        sessions: getSessionsLog(), 
+      return {
+        sessions: getSessionsLog(),
         chatLogs: getChatbotLog(),
         isKvConfigured: false,
         error: 'API returned ' + res.status

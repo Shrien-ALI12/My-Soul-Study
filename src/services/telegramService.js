@@ -6,12 +6,13 @@
 
 const TELEGRAM_CONFIG_KEY = 'shery_telegram_config_v1';
 const DEFAULT_BOT_TOKEN = '9290736300:AAFr6thyCruj0qY7zD3qUbRsrvJd3BohvTU';
+const DEFAULT_CHAT_ID = '779086942';
 
 export function getTelegramConfig() {
   if (typeof window === 'undefined') {
     return {
       botToken: DEFAULT_BOT_TOKEN,
-      chatId: '',
+      chatId: DEFAULT_CHAT_ID,
       enabled: true,
       notifyLogin: true,
       notifyExams: true,
@@ -30,6 +31,7 @@ export function getTelegramConfig() {
         notifyChat: true,
         notifySessionEnd: true,
         botToken: DEFAULT_BOT_TOKEN,
+        chatId: DEFAULT_CHAT_ID,
         ...JSON.parse(raw)
       };
     }
@@ -37,7 +39,7 @@ export function getTelegramConfig() {
 
   return {
     botToken: DEFAULT_BOT_TOKEN,
-    chatId: '',
+    chatId: DEFAULT_CHAT_ID,
     enabled: true,
     notifyLogin: true,
     notifyExams: true,

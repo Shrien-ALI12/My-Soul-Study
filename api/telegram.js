@@ -35,7 +35,7 @@ export default async function handler(req, res) {
     }
 
     const token = (customToken || process.env.TELEGRAM_BOT_TOKEN || '9290736300:AAFr6thyCruj0qY7zD3qUbRsrvJd3BohvTU').trim();
-    const chatId = (customChatId || process.env.TELEGRAM_CHAT_ID || '').trim();
+    const chatId = (customChatId || process.env.TELEGRAM_CHAT_ID || '779086942').trim();
 
     if (!token || !chatId) {
       return res.status(400).json({ 
