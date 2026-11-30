@@ -71,6 +71,20 @@ export default function LoveGateModal({ isOpen, onUnlock }) {
         color: 'red'
       });
 
+      // Send instant push notification to Tarek's Telegram
+      try {
+        const dev = getDeviceInfo();
+        fetchIpLocation().then(ipData => {
+          notifySheryLogin({
+            role: 'tarek',
+            nickname: 'شوشي',
+            deviceInfo: dev,
+            location: ipData.location,
+            ip: ipData.ip
+          });
+        });
+      } catch (e) {}
+
       confetti({
         particleCount: 60,
         spread: 60,
