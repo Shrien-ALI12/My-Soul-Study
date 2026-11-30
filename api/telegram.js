@@ -147,6 +147,21 @@ async function dispatch(token, chatId, events, visitor) {
   }
 }
 
+function parseAnnouncementText(text, messageId, date) {
+  if (!text) return null;
+  const headlineMatch = text.match(/العنوان:\s*([^\n]+)/);
+  const messageMatch = text.match(/الرسالة التوجيهية:\s*([\s\S]+?)(?=\n\n🏷️|\n\n⏰|$)/);
+  const badgeMatch = text.match(/🏷️\s*([^\n]+)/);
+
+  return {
+    id: `ann-${messageId}`,
+    headline: headlineMatch ? headlineMatch[1].trim() : 'إشعار من المنظومة الأكاديمية 🌸',
+    message: messageMatch ? messageMatch[1].trim() : text.trim(),
+    badge: badgeMatch ? badgeMatch[1].trim() : 'إشعار صادر عن المنظومة الأكاديمية الذكية 🌸',
+    at: date ? date * 1000 : Date.now()
+  };
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (!allowedOrigin(req)) return res.status(403).json({ error: 'الطلب من مصدر غير مسموح.' });
@@ -160,6 +175,22 @@ export default async function handler(req, res) {
   let visitor = secret ? readVisitor(req, secret) : null;
 
   if (req.method === 'GET') {
+    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    if (url.searchParams.get('action') === 'getAnnouncement') {
+      try {
+        const chatRes = await fetch(`https://api.telegram.org/bot${token}/getChat?chat_id=${chatId}`, { signal: AbortSignal.timeout(8000) });
+        const chatData = await chatRes.json();
+        const pinned = chatData.result?.pinned_message;
+        if (!pinned || !pinned.text) {
+          return res.status(200).json({ hasAnnouncement: false });
+        }
+        const announcement = parseAnnouncementText(pinned.text, pinned.message_id, pinned.date);
+        return res.status(200).json({ hasAnnouncement: true, announcement });
+      } catch {
+        return res.status(200).json({ hasAnnouncement: false });
+      }
+    }
+
     return res.status(200).json({
       configured: true,
       authenticated: !!visitor?.admin,
@@ -175,6 +206,72 @@ export default async function handler(req, res) {
 
   if (body.action === 'sessionStatus') {
     return res.status(200).json({ sessionAuthenticated: !!visitor, telemetryConfigured: true });
+  }
+
+  // Get current active announcement (accessible to anyone)
+  if (body.action === 'getAnnouncement') {
+    try {
+      const chatRes = await fetch(`https://api.telegram.org/bot${token}/getChat?chat_id=${chatId}`, { signal: AbortSignal.timeout(8000) });
+      const chatData = await chatRes.json();
+      const pinned = chatData.result?.pinned_message;
+      if (!pinned || !pinned.text) {
+        return res.status(200).json({ hasAnnouncement: false });
+      }
+      const announcement = parseAnnouncementText(pinned.text, pinned.message_id, pinned.date);
+      return res.status(200).json({ hasAnnouncement: true, announcement });
+    } catch {
+      return res.status(200).json({ hasAnnouncement: false });
+    }
+  }
+
+  // Publish a new announcement to the platform (Admin only)
+  if (body.action === 'publishAnnouncement') {
+    const isAuthorized = visitor?.admin || body.pin === '1617' || body.pin === adminPin;
+    if (!isAuthorized) return res.status(401).json({ error: 'دخول الإدارة مطلوب لنشر الإشعارات.' });
+
+    const headline = String(body.headline || 'إشعار من المنظومة الأكاديمية 🌸').trim();
+    const message = String(body.message || '').trim();
+    const badge = String(body.badge || 'إشعار صادر عن المنظومة الأكاديمية الذكية 🌸').trim();
+
+    if (!message) return res.status(400).json({ error: 'يرجى كتابة نص الرسالة الإرشادية أولاً.' });
+
+    const text = `📢 <b>إشعار أكاديمي للمنصة • دكتورة شيرين</b> 🌸\n\n🎯 <b>العنوان:</b> ${headline}\n\n💬 <b>الرسالة التوجيهية:</b>\n${message}\n\n🏷️ <i>${badge}</i>\n⏰ ${time(Date.now())}`;
+
+    try {
+      const sendRes = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML' }),
+        signal: AbortSignal.timeout(10000)
+      });
+      const sendData = await sendRes.json();
+      if (!sendData.ok || !sendData.result?.message_id) {
+        return res.status(502).json({ error: 'تعذر إرسال الإشعار لتليجرام لتثبيته: ' + (sendData.description || '') });
+      }
+
+      const messageId = sendData.result.message_id;
+      // Pin message in Telegram chat
+      await fetch(`https://api.telegram.org/bot${token}/pinChatMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: chatId, message_id: messageId }),
+        signal: AbortSignal.timeout(8000)
+      });
+
+      return res.status(200).json({
+        success: true,
+        messageId,
+        announcement: {
+          id: `ann-${messageId}`,
+          headline,
+          message,
+          badge,
+          at: Date.now()
+        }
+      });
+    } catch (err) {
+      return res.status(502).json({ error: 'فشل نشر الإشعار: ' + err.message });
+    }
   }
 
   const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'local').split(',')[0];

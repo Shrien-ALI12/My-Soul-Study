@@ -16,6 +16,7 @@ import GrowthTreeWidget from './components/GrowthTreeWidget.jsx';
 import MasterScheduleModal from './components/MasterScheduleModal.jsx';
 import ContactTarekModal from './components/ContactTarekModal.jsx';
 import LoveGateModal from './components/LoveGateModal.jsx';
+import SmartAnnouncementModal from './components/SmartAnnouncementModal.jsx';
 import HeroBanner from './components/HeroBanner.jsx';
 import { INITIAL_COURSES } from './data/coursesData.js';
 import { INITIAL_REWARDS } from './data/rewardsData.js';
@@ -24,6 +25,7 @@ import { mergeDoctorCatalog } from './services/catalogService.js';
 import { trackActivity } from './services/telegramService.js';
 import { initSessionTracker } from './services/activityTracker.js';
 import { getPreferredTheme, applyTheme } from './services/themeService.js';
+import { fetchPlatformAnnouncement, isAnnouncementSeen, markAnnouncementAsSeen } from './services/announcementService.js';
 
 const STORAGE_KEY_COURSES = "shery_study_doctors_v2";
 const LEGACY_STORAGE_KEY_COURSES = "shery_study_doctors_v1";
@@ -148,6 +150,8 @@ export default function App() {
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isContactOpen, setIsContactOpen] = useState(false);
+  const [announcement, setAnnouncement] = useState(null);
+  const [isAnnouncementOpen, setIsAnnouncementOpen] = useState(false);
   const [isGateOpen, setIsGateOpen] = useState(() => {
     if (typeof window === 'undefined') return false;
     try { return !sessionStorage.getItem('shery_study_gate_unlocked'); } catch { return true; }
@@ -170,8 +174,25 @@ export default function App() {
   const [isSplitView, setIsSplitView] = useState(false);
   const [activeLecture, setActiveLecture] = useState(null);
 
+  // Check for smart platform announcement when gate is unlocked
+  useEffect(() => {
+    if (isGateOpen) return;
+    let active = true;
+    fetchPlatformAnnouncement().then((ann) => {
+      if (active && ann && ann.headline && ann.message) {
+        setAnnouncement(ann);
+        if (!isAnnouncementSeen(ann.id)) {
+          setTimeout(() => {
+            if (active) setIsAnnouncementOpen(true);
+          }, 800);
+        }
+      }
+    });
+    return () => { active = false; };
+  }, [isGateOpen]);
+
   // Keep touch scrolling inside the active dialog or floating conversation.
-  const hasOverlay = isGateOpen || isHugOpen || isEntertainmentOpen || isRewardsOpen ||
+  const hasOverlay = isGateOpen || isAnnouncementOpen || isHugOpen || isEntertainmentOpen || isRewardsOpen ||
     isNotebookOpen || isVoiceNotesOpen || isFocusTimerOpen || isWelcomeLetterOpen || isScheduleOpen || isAdminOpen || isContactOpen ||
     (isChatbotOpen && !isSplitView);
 
@@ -442,6 +463,8 @@ export default function App() {
         onOpenWelcomeLetter={() => setIsWelcomeLetterOpen(true)}
         onOpenAdmin={() => setIsAdminOpen(true)}
         onOpenContact={() => setIsContactOpen(true)}
+        hasAnnouncement={Boolean(announcement)}
+        onOpenAnnouncement={() => setIsAnnouncementOpen(true)}
         onGoHome={() => {
           setActiveLecture(null);
           setSelectedCourse(null);
@@ -724,6 +747,15 @@ export default function App() {
           try { sessionStorage.setItem('shery_study_gate_unlocked', 'true'); } catch {}
           setIsGateOpen(false);
         }}
+      />
+
+      <SmartAnnouncementModal
+        isOpen={isAnnouncementOpen}
+        onClose={() => {
+          if (announcement?.id) markAnnouncementAsSeen(announcement.id);
+          setIsAnnouncementOpen(false);
+        }}
+        announcement={announcement}
       />
 
     </div>

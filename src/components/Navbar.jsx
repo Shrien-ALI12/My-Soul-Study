@@ -3,10 +3,12 @@ import { Heart, Sparkles, Gamepad2, Lock, BookMarked, Mic, Timer, Menu, X, Calen
 
 export default function Navbar({
   points, notesCount = 0, isDarkMode = false, onToggleDarkMode, onOpenRewards, onOpenEntertainment, onOpenEmergencyHug,
-  onOpenNotebook, onOpenVoiceNotes, onOpenFocusTimer, onOpenSchedule, onOpenWelcomeLetter, onOpenAdmin, onOpenContact, onGoHome
+  onOpenNotebook, onOpenVoiceNotes, onOpenFocusTimer, onOpenSchedule, onOpenWelcomeLetter, onOpenAdmin, onOpenContact, onGoHome,
+  hasAnnouncement = false, onOpenAnnouncement
 }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const tools = [
+    { label: 'إشعار المنظومة', title: 'إشعار وتوجيهات المنظومة الذكية 🌸', icon: Sparkles, onClick: onOpenAnnouncement, highlight: hasAnnouncement },
     { label: 'جواب طارق', title: 'رسائل حب وإهداءات طارق لشيري 💌', icon: Mail, onClick: onOpenWelcomeLetter },
     { label: 'الجدول', title: 'جدول المحاضرات والامتحانات التفاعلي 📅', icon: Calendar, onClick: onOpenSchedule },
     { label: 'زرار الدلع', title: 'لو المذاكرة تقلت عليكي دوسي هنا', icon: Sparkles, onClick: onOpenEmergencyHug, highlight: true },
@@ -71,6 +73,20 @@ export default function Navbar({
             <Phone className="h-4 w-4 shrink-0 text-emerald-600 animate-bounce" />
             <span className="hidden sm:inline">كلمي طارق 📞</span>
           </button>
+
+          {/* Smart Announcement Trigger Button in Header */}
+          {hasAnnouncement && (
+            <button
+              type="button"
+              onClick={() => { setIsMenuOpen(false); onOpenAnnouncement?.(); }}
+              className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-pink-300 bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 px-2.5 text-xs sm:text-sm font-black text-white hover:opacity-95 sm:px-3 shadow-md shadow-pink-200/50 cursor-pointer animate-pulse"
+              title="إشعار المنظومة الأكاديمية الذكية لدكتورة شيرين 🌸"
+              aria-label="إشعار المنظومة الأكاديمية الذكية"
+            >
+              <Sparkles className="h-4 w-4 shrink-0 text-white" />
+              <span className="hidden sm:inline">إشعار المنظومة 🌸</span>
+            </button>
+          )}
 
           <button
             type="button"

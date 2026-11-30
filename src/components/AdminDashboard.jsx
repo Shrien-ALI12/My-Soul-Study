@@ -1,9 +1,10 @@
 import { EMAIL_PRESETS } from '../data/emailPresets.js';
 import React, { useState, useEffect } from 'react';
-import { X, Lock, Upload, Plus, FileText, HelpCircle, Sparkles, Check, Download, AlertCircle, Trash2, Key, Bot, ExternalLink, Mic, Play, Pause, Heart, Clock, RotateCcw, Eye, MessageSquare, History, Search, RefreshCw, Mail, Send, Cloud, Globe } from 'lucide-react';
+import { X, Lock, Upload, Plus, FileText, HelpCircle, Sparkles, Check, Download, AlertCircle, Trash2, Key, Bot, ExternalLink, Mic, Play, Pause, Heart, Clock, RotateCcw, Eye, MessageSquare, History, Search, RefreshCw, Mail, Send, Cloud, Globe, Megaphone } from 'lucide-react';
 import TelegramActivityPanel from './TelegramActivityPanel.jsx';
 import { getEmailConfig, saveEmailConfig, getSentEmailLogs, sendCustomSystemMessage, sendAutomaticExamReport, buildSystemEmailHtml, getEmailServerStatus, emailTextToHtml } from '../services/emailService.js';
 import { authorizeVisitor, getTelegramServerStatus } from '../services/telegramService.js';
+import { publishAnnouncementToServer } from '../services/announcementService.js';
 
 
 
@@ -291,6 +292,39 @@ export default function AdminDashboard({
       });
     } finally {
       setEmailSending(false);
+    }
+  };
+
+  const [platformPublishing, setPlatformPublishing] = useState(false);
+  const [platformPublishResult, setPlatformPublishResult] = useState(null);
+
+  const handlePublishPlatformAnnouncement = async (e) => {
+    e?.preventDefault();
+    if (!emailMessage.trim()) return;
+
+    setPlatformPublishing(true);
+    setPlatformPublishResult(null);
+
+    try {
+      await publishAnnouncementToServer({
+        headline: emailHeadline || 'مرحباً دكتورة شيرين 🌸',
+        message: emailMessage,
+        badge: 'إشعار صادر عن المنظومة الأكاديمية الذكية 🌸',
+        pin: '1617'
+      });
+
+      setPlatformPublishResult({
+        success: true,
+        message: 'تم نشر الإشعار في المنصة بنجاح 100%! هيظهر لدكتورة شيرين أول ما تفتح الموقع كأول مفاجأة رسمية 🌸✨'
+      });
+      setTimeout(() => setPlatformPublishResult(null), 8000);
+    } catch (err) {
+      setPlatformPublishResult({
+        success: false,
+        message: `تعذر النشر: ${err.message}`
+      });
+    } finally {
+      setPlatformPublishing(false);
     }
   };
 
@@ -1430,42 +1464,84 @@ export default function AdminDashboard({
                       />
                     </div>
 
-                    <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
+                    <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-pink-100 pt-3">
                       <div className="flex items-center gap-2 text-xs text-slate-500">
-                        <span>المستلم: <strong>{emailConfig.targetEmail}</strong></span>
-                        <span className="text-pink-600 font-bold">• المظهر: إشعار نظام رسمي 🌸</span>
+                        <span className="inline-flex items-center gap-1 font-bold text-pink-600 bg-pink-50 px-2 py-1 rounded-md border border-pink-200">
+                          <Sparkles className="w-3.5 h-3.5" /> مظهر رسمي للمنظومة الذكية
+                        </span>
                       </div>
 
-                      <button
-                        type="submit"
-                        disabled={emailSending}
-                        className={`px-6 py-2.5 rounded-xl font-black text-xs sm:text-sm shadow-md transition-all flex items-center gap-2 ${
-                          emailSending
-                            ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                            : 'bg-gradient-to-r from-pink-600 via-rose-600 to-purple-600 text-white shadow-pink-200 hover:shadow-lg hover:opacity-95'
-                        }`}
-                      >
-                        {emailSending ? (
-                          <>
-                            <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                            <span>جاري إرسال الإيميل... ⏳</span>
-                          </>
-                        ) : (
-                          <>
-                            <Send className="w-3.5 h-3.5" />
-                            <span>إرسال الإشعار لبريد شيرين الآن 🚀</span>
-                          </>
-                        )}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {/* Option 3: Publish directly to the platform! */}
+                        <button
+                          type="button"
+                          onClick={handlePublishPlatformAnnouncement}
+                          disabled={platformPublishing || !emailMessage.trim()}
+                          className={`px-5 py-2.5 rounded-xl font-black text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                            platformPublishing || !emailMessage.trim()
+                              ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                              : 'bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 text-white shadow-emerald-200 hover:shadow-lg hover:scale-102'
+                          }`}
+                          title="نشر الإشعار في الموقع ليظهر لشيرين أول ما تفتح المنصة"
+                        >
+                          {platformPublishing ? (
+                            <>
+                              <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                              <span>جاري النشر في المنصة... ⏳</span>
+                            </>
+                          ) : (
+                            <>
+                              <Megaphone className="w-4 h-4 text-white animate-bounce" />
+                              <span>نشر في المنصة فوراً (مفاجأة لشيرين) 🌸🎁</span>
+                            </>
+                          )}
+                        </button>
+
+                        {/* Email Dispatch button */}
+                        <button
+                          type="submit"
+                          disabled={emailSending}
+                          className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm border transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                            emailSending
+                              ? 'bg-slate-100 text-slate-400 cursor-not-allowed border-slate-200'
+                              : 'bg-white text-purple-700 border-purple-200 hover:bg-purple-50 shadow-2xs'
+                          }`}
+                        >
+                          {emailSending ? (
+                            <>
+                              <div className="w-3.5 h-3.5 border-2 border-purple-300 border-t-purple-600 rounded-full animate-spin" />
+                              <span>جاري إرسال الإيميل... ⏳</span>
+                            </>
+                          ) : (
+                            <>
+                              <Send className="w-3.5 h-3.5 text-purple-600" />
+                              <span>إرسال للإيميل 💌</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
 
+                    {/* Platform Publish Feedback Alert */}
+                    {platformPublishResult && (
+                      <div className={`p-3.5 rounded-2xl border text-xs sm:text-sm font-bold flex items-center gap-2.5 animate-fadeIn ${
+                        platformPublishResult.success 
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-800 shadow-sm' 
+                          : 'bg-rose-50 border-rose-300 text-rose-800'
+                      }`}>
+                        {platformPublishResult.success ? <Check className="w-5 h-5 text-emerald-600 shrink-0" /> : <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />}
+                        <span>{platformPublishResult.message}</span>
+                      </div>
+                    )}
+
+                    {/* Email Dispatch Feedback Alert */}
                     {emailSendResult && (
                       <div className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
                         emailSendResult.success 
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800' 
+                          ? 'bg-purple-50 border-purple-200 text-purple-800' 
                           : 'bg-rose-50 border-rose-200 text-rose-800'
                       }`}>
-                        {emailSendResult.success ? <Check className="w-4 h-4 text-emerald-600" /> : <AlertCircle className="w-4 h-4 text-rose-600" />}
+                        {emailSendResult.success ? <Check className="w-4 h-4 text-purple-600" /> : <AlertCircle className="w-4 h-4 text-rose-600" />}
                         <span>{emailSendResult.message}</span>
                       </div>
                     )}
