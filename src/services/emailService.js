@@ -313,6 +313,7 @@ export async function sendEmail({
   try {
     const res = await fetch('/api/send-email', {
       method: 'POST',
+      credentials: 'same-origin',
       headers: {
         'Content-Type': 'application/json'
       },

@@ -247,6 +247,7 @@ export default function AdminDashboard({
   const [emailSendResult, setEmailSendResult] = useState(null);
   const [emailPreviewOpen, setEmailPreviewOpen] = useState(false);
   const [emailServerReady, setEmailServerReady] = useState(null);
+  const [emailServerInfo, setEmailServerInfo] = useState({ provider: null, senderEmail: '' });
   const [sentLogs, setSentLogs] = useState(() => getSentEmailLogs());
 
   useEffect(() => {
@@ -255,8 +256,9 @@ export default function AdminDashboard({
     getEmailServerStatus().then(status => {
       if (cancelled) return;
       setEmailServerReady(status.configured);
+      setEmailServerInfo({ provider: status.provider || null, senderEmail: status.senderEmail || '' });
       setEmailConfig(saveEmailConfig({ targetEmail: status.targetEmail, tarekEmail: status.tarekEmail }));
-      if (!status.configured) setEmailSendResult({ success: false, message: 'إعدادات Resend غير مكتملة على السيرفر. القوالب والمعاينة متاحتان؛ الإرسال الفعلي يحتاج تفعيل الإعدادات.' });
+      if (!status.configured) setEmailSendResult({ success: false, message: 'إعدادات Gmail غير مضافة بعد على السيرفر: أضف GMAIL_USER و GMAIL_APP_PASSWORD في إعدادات Vercel لتفعيل الإرسال المباشر.' });
     }).catch(error => { if (!cancelled) setEmailSendResult({ success: false, message: error.message }); });
     return () => { cancelled = true; };
   }, [isOpen, isAuthenticated, activeTab]);
@@ -1307,10 +1309,20 @@ export default function AdminDashboard({
                       💌
                     </div>
                     <div>
-                      <h4 className="text-base font-black text-slate-800 flex items-center gap-2">
+                      <h4 className="text-base font-black text-slate-800 flex flex-wrap items-center gap-2">
                         <span>مركز التحكم في إشعارات ورسائل الإيميل لشيرين</span>
-                        <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-200">
-                          {emailServerReady === true ? `إعدادات إرسال متاحة • ${emailConfig.targetEmail}` : emailServerReady === false ? 'الإرسال يحتاج إعدادات السيرفر' : 'جاري فحص إعدادات البريد…'}
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          emailServerReady === true
+                            ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                            : emailServerReady === false
+                              ? 'bg-amber-100 text-amber-800 border-amber-200'
+                              : 'bg-slate-100 text-slate-600 border-slate-200'
+                        }`}>
+                          {emailServerReady === true
+                            ? `متصل (${emailServerInfo.provider === 'gmail' ? 'Gmail' : 'Resend'}) • ${emailConfig.targetEmail}`
+                            : emailServerReady === false
+                              ? 'بانتظار إضافة GMAIL_USER و GMAIL_APP_PASSWORD في Vercel'
+                              : 'جاري فحص إعدادات البريد…'}
                         </span>
                       </h4>
                       <p className="text-xs text-slate-500 mt-0.5">
@@ -1381,7 +1393,11 @@ export default function AdminDashboard({
                     </div>
                   </div>
 
-                  <p className="text-xs text-slate-500 border-t border-slate-100 pt-3">الإرسال الفعلي يحتاج إعدادات Resend وعنوان إرسال موثقاً على السيرفر. المستلم والنسخة يتحددان من إعدادات السيرفر. لن يظهر تأكيد نجاح إلا بعد قبول مزود البريد للرسالة.</p>
+                  <p className="text-xs text-slate-500 border-t border-slate-100 pt-3">
+                    {emailServerReady === true && emailServerInfo.senderEmail
+                      ? `الإرسال مفعل ومربوط حالياً عبر (${emailServerInfo.senderEmail}) إلى بريد شيرين (${emailConfig.targetEmail}). لن يظهر تأكيد نجاح إلا بعد استلام السيرفر وتأكيد الإرسال.`
+                      : 'الإرسال عبر Gmail يحتاج إضافة المتغيرين GMAIL_USER (إيميلك) و GMAIL_APP_PASSWORD (كلمة مرور التطبيق من جوجل) في إعدادات Vercel ثم عمل Redeploy. لن يظهر تأكيد نجاح إلا بعد قبول مزود البريد للرسالة.'}
+                  </p>
 
                 </div>
 
