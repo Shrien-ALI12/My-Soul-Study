@@ -24,7 +24,8 @@ export default async function handler(req, res) {
   const provider = hasGmail ? 'gmail' : (hasResend ? 'resend' : null);
   const senderEmail = hasGmail ? gmailUser : (resendFrom || '');
 
-  const to = process.env.STUDY_EMAIL_TO?.trim() || 'shrieenabdella@gmail.com';
+  const sheryEmail = process.env.STUDY_EMAIL_TO?.trim() || 'shrieenabdella@gmail.com';
+  const testEmail = process.env.STUDY_TEST_EMAIL?.trim() || 'tarekattallah0@gmail.com';
   const copy = process.env.STUDY_EMAIL_CC?.trim();
 
   if (req.method === 'GET') {
@@ -33,7 +34,8 @@ export default async function handler(req, res) {
       configured,
       provider,
       senderEmail,
-      targetEmail: to,
+      targetEmail: sheryEmail,
+      testEmail,
       tarekEmail: copy || ''
     });
   }
@@ -51,6 +53,10 @@ export default async function handler(req, res) {
   if (body.type !== 'auto_exam_report' && !visitor.admin) {
     return res.status(403).json({ error: 'إرسال الرسائل المخصصة متاح لطارق من لوحة التحكم.' });
   }
+
+  const isTestMode = Boolean(visitor.admin && body.recipientMode === 'test');
+  const to = isTestMode ? testEmail : sheryEmail;
+  const ccRecipient = !isTestMode && copy && copy !== to ? copy : null;
 
   if (!configured) {
     return res.status(503).json({
@@ -76,7 +82,7 @@ export default async function handler(req, res) {
   }
 
   const safeFromName = String(body.fromName || "منظومة ماجستير شيرين 🌸").replace(/["<>\r\n]/g, '');
-  const recipients = [to, ...(copy && copy !== to ? [copy] : [])];
+  const recipients = [to, ...(ccRecipient ? [ccRecipient] : [])];
 
   // Dispatch via Gmail SMTP (Nodemailer)
   if (hasGmail) {
@@ -92,7 +98,7 @@ export default async function handler(req, res) {
       const info = await transporter.sendMail({
         from: `"${safeFromName}" <${gmailUser}>`,
         to,
-        ...(copy && copy !== to ? { cc: copy } : {}),
+        ...(ccRecipient ? { cc: ccRecipient } : {}),
         subject: body.subject,
         html: body.html || undefined,
         text: body.text || undefined
@@ -103,7 +109,8 @@ export default async function handler(req, res) {
         provider: 'gmail',
         messageId: info.messageId,
         senderEmail: gmailUser,
-        recipients
+        recipients,
+        isTestMode
       });
     } catch (error) {
       console.error('Gmail SMTP send error:', error);
@@ -127,7 +134,7 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         from: `${safeFromName} <${resendFrom}>`,
         to: [to],
-        ...(copy && copy !== to ? { cc: [copy] } : {}),
+        ...(ccRecipient ? { cc: [ccRecipient] } : {}),
         subject: body.subject,
         html: body.html || undefined,
         text: body.text || undefined
@@ -143,7 +150,8 @@ export default async function handler(req, res) {
       provider: 'resend',
       messageId: data.id,
       senderEmail: resendFrom,
-      recipients
+      recipients,
+      isTestMode
     });
   } catch {
     return res.status(502).json({ error: 'تعذر الاتصال بمزود البريد. حاول مرة أخرى.' });

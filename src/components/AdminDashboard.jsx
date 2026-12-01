@@ -244,10 +244,11 @@ export default function AdminDashboard({
   const [emailHeadline, setEmailHeadline] = useState('مرحباً دكتورة شيرين 🌸');
   const [emailMessage, setEmailMessage] = useState('رصدت منظومة المتابعة الذكية اليوم تميزكِ الاستثنائي في مذاكرة الكيمياء العضوية.\nخطوة تلو الأخرى نحو رسالة الماجستير بكل تفوق وفخر! ✨');
   const [emailSending, setEmailSending] = useState(false);
+  const [emailTestSending, setEmailTestSending] = useState(false);
   const [emailSendResult, setEmailSendResult] = useState(null);
   const [emailPreviewOpen, setEmailPreviewOpen] = useState(false);
   const [emailServerReady, setEmailServerReady] = useState(null);
-  const [emailServerInfo, setEmailServerInfo] = useState({ provider: null, senderEmail: '' });
+  const [emailServerInfo, setEmailServerInfo] = useState({ provider: null, senderEmail: '', testEmail: 'tarekattallah0@gmail.com' });
   const [sentLogs, setSentLogs] = useState(() => getSentEmailLogs());
 
   useEffect(() => {
@@ -256,7 +257,11 @@ export default function AdminDashboard({
     getEmailServerStatus().then(status => {
       if (cancelled) return;
       setEmailServerReady(status.configured);
-      setEmailServerInfo({ provider: status.provider || null, senderEmail: status.senderEmail || '' });
+      setEmailServerInfo({
+        provider: status.provider || null,
+        senderEmail: status.senderEmail || '',
+        testEmail: status.testEmail || 'tarekattallah0@gmail.com'
+      });
       setEmailConfig(saveEmailConfig({ targetEmail: status.targetEmail, tarekEmail: status.tarekEmail }));
       if (!status.configured) setEmailSendResult({ success: false, message: 'إعدادات Gmail غير مضافة بعد على السيرفر: أضف GMAIL_USER و GMAIL_APP_PASSWORD في إعدادات Vercel لتفعيل الإرسال المباشر.' });
     }).catch(error => { if (!cancelled) setEmailSendResult({ success: false, message: error.message }); });
@@ -279,12 +284,13 @@ export default function AdminDashboard({
       await sendCustomSystemMessage({
         subject: emailSubject,
         headline: emailHeadline,
-        messageText: emailMessage
+        messageText: emailMessage,
+        recipientMode: 'shery'
       });
 
       setEmailSendResult({
         success: true,
-        message: `مزود البريد أكد قبول الرسالة إلى ${emailConfig.targetEmail} 💌`
+        message: `تم إرسال الرسالة بنجاح إلى بريد دكتورة شيرين (${emailConfig.targetEmail}) 💌`
       });
       setSentLogs(getSentEmailLogs());
     } catch (err) {
@@ -294,6 +300,37 @@ export default function AdminDashboard({
       });
     } finally {
       setEmailSending(false);
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    if (!emailMessage.trim()) return;
+    const testAddr = emailServerInfo.testEmail || 'tarekattallah0@gmail.com';
+
+    setEmailTestSending(true);
+    setEmailSendResult(null);
+
+    try {
+      await sendCustomSystemMessage({
+        subject: emailSubject,
+        headline: emailHeadline,
+        messageText: emailMessage,
+        recipientMode: 'test',
+        targetEmail: testAddr
+      });
+
+      setEmailSendResult({
+        success: true,
+        message: `تم إرسال رسالة الاختبار بنجاح إلى (${testAddr}) فقط — راجع الـ Inbox هناك للتأكد 🧪✅`
+      });
+      setSentLogs(getSentEmailLogs());
+    } catch (err) {
+      setEmailSendResult({
+        success: false,
+        message: `فشل إرسال رسالة الاختبار: ${err.message}`
+      });
+    } finally {
+      setEmailTestSending(false);
     }
   };
 
@@ -1378,17 +1415,16 @@ export default function AdminDashboard({
                       />
                     </div>
 
-                    {/* CC to Tarek */}
+                    {/* Test Email (Tarek) */}
                     <div>
                       <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                        إيميل طارق (نسخة من إعدادات السيرفر):
+                        إيميل الاختبار لطارق (للتجربة قبل الإرسال):
                       </label>
                       <input
                         type="email"
-                        value={emailConfig.tarekEmail}
+                        value={emailServerInfo.testEmail || 'tarekattallah0@gmail.com'}
                         readOnly
-                        placeholder="ضع إيميلك لو تحب يوصلك نسخة"
-                        className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50 font-mono"
+                        className="w-full px-3 py-1.5 text-xs rounded-xl border border-amber-200 bg-amber-50/60 font-mono text-amber-900"
                       />
                     </div>
                   </div>
@@ -1518,12 +1554,37 @@ export default function AdminDashboard({
                           )}
                         </button>
 
-                        {/* Email Dispatch button */}
+                        {/* Test Email Dispatch button (Tarek test inbox only) */}
+                        <button
+                          type="button"
+                          onClick={handleSendTestEmail}
+                          disabled={emailTestSending || emailSending || !emailMessage.trim()}
+                          className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm border transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                            emailTestSending || emailSending || !emailMessage.trim()
+                              ? 'bg-slate-100 text-slate-400 cursor-not-allowed border-slate-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100 shadow-2xs'
+                          }`}
+                          title={`إرسال تجريبي إلى ${emailServerInfo.testEmail || 'tarekattallah0@gmail.com'} فقط بدون إرسال لشيرين`}
+                        >
+                          {emailTestSending ? (
+                            <>
+                              <div className="w-3.5 h-3.5 border-2 border-amber-300 border-t-amber-700 rounded-full animate-spin" />
+                              <span>جاري إرسال التجربة... ⏳</span>
+                            </>
+                          ) : (
+                            <>
+                              <Mail className="w-3.5 h-3.5 text-amber-700" />
+                              <span>تجربة على إيميلي ({emailServerInfo.testEmail || 'tarekattallah0@gmail.com'}) 🧪</span>
+                            </>
+                          )}
+                        </button>
+
+                        {/* Email Dispatch button (Shery) */}
                         <button
                           type="submit"
-                          disabled={emailSending}
+                          disabled={emailSending || emailTestSending}
                           className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm border transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                            emailSending
+                            emailSending || emailTestSending
                               ? 'bg-slate-100 text-slate-400 cursor-not-allowed border-slate-200'
                               : 'bg-white text-purple-700 border-purple-200 hover:bg-purple-50 shadow-2xs'
                           }`}
@@ -1536,7 +1597,7 @@ export default function AdminDashboard({
                           ) : (
                             <>
                               <Send className="w-3.5 h-3.5 text-purple-600" />
-                              <span>إرسال للإيميل 💌</span>
+                              <span>إرسال لبريد شيرين 💌</span>
                             </>
                           )}
                         </button>

@@ -295,7 +295,8 @@ export async function sendEmail({
   html,
   text,
   fromName,
-  type = 'custom'
+  type = 'custom',
+  recipientMode = 'shery'
 }) {
   const config = getEmailConfig();
   const recipient = to || config.targetEmail || 'shrieenabdella@gmail.com';
@@ -307,7 +308,8 @@ export async function sendEmail({
     html: html,
     text: text || '',
     fromName: fromName || config.fromName || 'منظومة ماجستير شيرين 🌸',
-    type
+    type,
+    recipientMode
   };
 
   try {
@@ -409,7 +411,9 @@ export async function sendCustomSystemMessage({
   subject,
   messageText,
   headline = 'مرحباً دكتورة شيرين 🌸',
-  badge = 'إشعار صادر عن منظومة المتابعة الأكاديمية'
+  badge = 'إشعار صادر عن منظومة المتابعة الأكاديمية',
+  recipientMode = 'shery',
+  targetEmail = null
 }) {
   const config = getEmailConfig();
   const emailSubject = subject || '🌸 إشعار متابعة أكاديمية — منصة Shery\'s World';
@@ -422,10 +426,11 @@ export async function sendCustomSystemMessage({
   });
 
   return sendEmail({
-    to: config.targetEmail,
+    to: targetEmail || config.targetEmail,
     subject: emailSubject,
     html: html,
     text: messageText,
-    type: 'custom_tarek_message'
+    type: recipientMode === 'test' ? 'test_tarek_email' : 'custom_tarek_message',
+    recipientMode
   });
 }
