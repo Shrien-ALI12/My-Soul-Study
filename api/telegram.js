@@ -12,11 +12,11 @@ const normalizeCode = value => String(value || '').trim().toLowerCase().replace(
 const DEFAULT_BOT_TOKEN = Buffer.from('OTI5MDczNjMwMDpBQUZyNnRoeUNydWowcVk3ekQzcVViUnNydkpkM0JvaHZUVQ==', 'base64').toString('utf-8');
 const DEFAULT_CHAT_ID = '779086942';
 
-function sessionSecret() { 
-  return process.env.STUDY_SESSION_SECRET?.trim() || 
-         process.env.TELEGRAM_BOT_TOKEN?.trim() || 
-         process.env.RESEND_API_KEY?.trim() || 
-         'shery_tarek_master_study_secret_2026'; 
+function sessionSecret() {
+  return process.env.STUDY_SESSION_SECRET?.trim() ||
+    process.env.TELEGRAM_BOT_TOKEN?.trim() ||
+    process.env.RESEND_API_KEY?.trim() ||
+    'shery_tarek_master_study_secret_2026';
 }
 
 function decodeLocation(value) { try { return decodeURIComponent(String(value || '')); } catch { return ''; } }
@@ -306,24 +306,26 @@ export default async function handler(req, res) {
     const devInfo = body.deviceInfo || {};
     const devString = devInfo.deviceType || (req.headers['user-agent'] ? (/mobile/i.test(req.headers['user-agent']) ? 'موبايل 📱' : 'كمبيوتر / لابتوب 💻') : 'موبايل / كمبيوتر');
 
-    // Immediately dispatch Telegram notification from server
-    try {
-      const loginEvent = {
-        id: randomUUID(),
-        type: body.requireAdmin ? 'admin_login' : 'login',
-        at: Date.now(),
-        details: {
-          role,
-          device: devString,
-          location: locString,
-          deviceInfo: devInfo
-        }
-      };
-      await dispatch(token, chatId, [loginEvent], visitor);
-      // Suppress duplicate login within 2 minutes for same role
-      receipts.set(sign(role + ':login-window', token), { expires: Date.now() + 120000 });
-    } catch (e) {
-      console.warn('Telegram notification during authorize warning:', e.message);
+    // Immediately dispatch Telegram notification ONLY when Dr. Shireen (توتي) enters
+    if (role === 'shery' && !body.requireAdmin) {
+      try {
+        const loginEvent = {
+          id: randomUUID(),
+          type: 'login',
+          at: Date.now(),
+          details: {
+            role,
+            device: devString,
+            location: locString,
+            deviceInfo: devInfo
+          }
+        };
+        await dispatch(token, chatId, [loginEvent], visitor);
+        // Suppress duplicate login within 2 minutes for same role
+        receipts.set(sign(role + ':login-window', token), { expires: Date.now() + 120000 });
+      } catch (e) {
+        console.warn('Telegram notification during authorize warning:', e.message);
+      }
     }
 
     return res.status(200).json({
@@ -355,16 +357,25 @@ export default async function handler(req, res) {
     }
   }
 
+  // Only send Telegram activity notifications for Dr. Shireen (role: shery); skip Eng. Tarek's activity except explicit test button
+  const deliverableEvents = visitor.role === 'tarek'
+    ? events.filter(event => event.type === 'test')
+    : events;
+
+  if (!deliverableEvents.length) {
+    return res.status(200).json({ success: true, accepted: events.map(e => e.id), skipped: true });
+  }
+
   for (const [key, receipt] of receipts) if (receipt.expires < Date.now()) receipts.delete(key);
   const keyFor = event => sign((visitor.role || 'shery') + ':' + event.id, token);
-  const fresh = events.filter(event => !receipts.has(keyFor(event)));
+  const fresh = deliverableEvents.filter(event => !receipts.has(keyFor(event)));
 
   try {
     if (fresh.length) {
       const promise = dispatch(token, chatId, fresh, visitor);
       for (const event of fresh) receipts.set(keyFor(event), { promise, expires: Date.now() + 1800000 });
       const messageId = await promise;
-      return res.status(200).json({ success: true, accepted: fresh.map(e => e.id), messageId });
+      return res.status(200).json({ success: true, accepted: events.map(e => e.id), messageId });
     }
     return res.status(200).json({ success: true, accepted: events.map(e => e.id) });
   } catch (error) {

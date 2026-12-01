@@ -43,8 +43,18 @@ export function sanitizeDetails(value, key = '') {
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, sanitizeDetails(v, k)]));
   return value;
 }
+function isTarekVisitor() {
+  try {
+    const authVisitor = JSON.parse(sessionStorage.getItem('shery_authorized_visitor') || 'null');
+    if (authVisitor?.role === 'tarek') return true;
+    const currentVisitor = JSON.parse(sessionStorage.getItem('shery_current_visitor') || 'null');
+    if (currentVisitor?.role === 'tarek') return true;
+  } catch {}
+  return false;
+}
 export function trackActivity(type, details = {}, options = {}) {
   if (typeof window === 'undefined') return;
+  if (type !== 'test' && isTarekVisitor()) return;
   const config = getTelegramConfig();
   const flag = type === 'chat' ? 'notifyChat' : type.startsWith('exam') || type === 'essay_answer' ? 'notifyExams' : type === 'login' ? 'notifyLogin' : type === 'session_end' ? 'notifySessionEnd' : 'notifyActions';
   if (!config.enabled || !config[flag]) return;
@@ -65,6 +75,10 @@ function rememberVisitor(data) {
   setAuthState(pending ? 'pending' : 'ready');
   nextAuthProbeAt = 0;
   try { sessionStorage.setItem('shery_authorized_visitor', JSON.stringify(data.visitor)); } catch {}
+  if (data.visitor?.role === 'tarek') {
+    memoryQueue = queue().filter(event => event.type === 'test');
+    persist();
+  }
   if (pending) lastError = 'المذاكرة متاحة؛ الإشعارات في الانتظار لحين تجهيز الربط والاتصال بالسيرفر.';
   return data;
 }
