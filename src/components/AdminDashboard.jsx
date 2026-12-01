@@ -1415,10 +1415,15 @@ export default function AdminDashboard({
                   </div>
 
                   {/* Quick Preset Buttons */}
-                  <div className="space-y-1.5">
-                    <span className="text-xs font-bold text-slate-600 block">
-                      ⚡ نماذج رسائل جاهزة سريعة (اضغط لتعبئة الرسالة فوراً):
-                    </span>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-600">
+                        ⚡ نماذج رسائل جاهزة سريعة (اضغط لتعبئة الرسالة فوراً):
+                      </span>
+                      <span className="text-[11px] font-bold text-pink-600 bg-pink-50 px-2 py-0.5 rounded-full border border-pink-200">
+                        {EMAIL_PRESETS.filter(preset => (emailModeFilter === 'الكل' || preset.mode === emailModeFilter) && (emailTimeFilter === 'الكل' || preset.time === emailTimeFilter)).length} رسالة جاهزة 💌
+                      </span>
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <label className="text-xs text-slate-600">المود:
                         <select aria-label="مود رسالة الإيميل" value={emailModeFilter} onChange={event => setEmailModeFilter(event.target.value)} className="block w-full mt-1 p-2 rounded-xl border border-pink-200">
@@ -1431,8 +1436,8 @@ export default function AdminDashboard({
                         </select>
                       </label>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      {EMAIL_PRESETS.filter(preset => (emailModeFilter === 'الكل' || preset.mode === emailModeFilter) && (emailTimeFilter === 'الكل' || preset.time === emailTimeFilter)).map(preset => <button key={preset.id} type="button" onClick={() => { setEmailSubject(preset.subject);setEmailHeadline(preset.headline);setEmailMessage(preset.message); }} className="px-3 py-2 rounded-xl bg-pink-50 border border-pink-200 text-pink-700 text-xs font-bold">{preset.label}</button>)}
+                    <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto p-1 rounded-xl">
+                      {EMAIL_PRESETS.filter(preset => (emailModeFilter === 'الكل' || preset.mode === emailModeFilter) && (emailTimeFilter === 'الكل' || preset.time === emailTimeFilter)).map(preset => <button key={preset.id} type="button" onClick={() => { setEmailSubject(preset.subject);setEmailHeadline(preset.headline);setEmailMessage(preset.message); }} className="px-3 py-2 rounded-xl bg-pink-50 hover:bg-pink-100 border border-pink-200 text-pink-700 text-xs font-bold transition-colors cursor-pointer">{preset.label}</button>)}
                       {!EMAIL_PRESETS.some(preset => (emailModeFilter === 'الكل' || preset.mode === emailModeFilter) && (emailTimeFilter === 'الكل' || preset.time === emailTimeFilter)) && <p className="text-xs text-slate-500">لا يوجد قالب لهذا الاختيار؛ اختار وقتاً آخر أو اكتب رسالتك.</p>}
                     </div>
                   </div>
