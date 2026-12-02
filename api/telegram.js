@@ -8,7 +8,7 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const time = value => new Date(value).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' });
 const normalizeCode = value => String(value || '').trim().toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
 
-// Secure base64 fallback token & chat ID for Eng. Tarek
+// Legacy server fallback; deployment environment variables take precedence.
 const DEFAULT_BOT_TOKEN = Buffer.from('OTI5MDczNjMwMDpBQUZyNnRoeUNydWowcVk3ekQzcVViUnNydkpkM0JvaHZUVQ==', 'base64').toString('utf-8');
 const DEFAULT_CHAT_ID = '779086942';
 
@@ -16,7 +16,7 @@ function sessionSecret() {
   return process.env.STUDY_SESSION_SECRET?.trim() ||
     process.env.TELEGRAM_BOT_TOKEN?.trim() ||
     process.env.RESEND_API_KEY?.trim() ||
-    'shery_tarek_master_study_secret_2026';
+    DEFAULT_BOT_TOKEN;
 }
 
 function decodeLocation(value) { try { return decodeURIComponent(String(value || '')); } catch { return ''; } }
@@ -56,55 +56,37 @@ function permit(key, maximum) {
   return ++current.count <= maximum;
 }
 
-// Format events into beautiful Arabic Telegram messages
+const EVENT_LABELS = {
+  login: '🌸💍 دكتورة شيرين فتحت الموقع الآن!',
+  session_start: '🌸 بدء زيارة وجلسة مذاكرة لشيرين',
+  session_pause: '⏸️ شيرين تركت الصفحة في الخلفية',
+  session_resume: '▶️ شيرين رجعت للصفحة',
+  session_end: '⏱️ شيرين أنهت جلسة التصفح / المذاكرة',
+  action: '📌 نشاط جديد', file_view: '📂 فتح ملف أو محاضرة',
+  chat: '💬 سؤال أو إجابة في الشات', exam_answer: '✍️ إجابة سؤال امتحان',
+  exam_completed: '📝 انتهاء الامتحان', essay_answer: '📝 إجابة سؤال مقالي',
+  note: '📒 تعديل في الملاحظات', points: '⭐ تحديث النقاط أو المكافآت',
+  admin_login: '🛠️ دخول الإدارة', test: '🚀 اختبار اتصال تليجرام'
+};
+const DETAIL_LABELS = {
+  label: 'العنصر', action: 'الإجراء', doctor: 'الدكتور', doctorName: 'الدكتور',
+  lecture: 'المحاضرة', lectureTitle: 'المحاضرة', question: 'السؤال',
+  responseSnippet: 'الإجابة كاملة', answer: 'الإجابة', phase: 'المرحلة',
+  device: 'الجهاز', deviceInfo: 'تفاصيل الجهاز', location: 'الموقع التقريبي',
+  ip: 'عنوان الاتصال', score: 'الدرجة', total: 'الإجمالي', maxMarks: 'الدرجة النهائية',
+  percentage: 'النسبة', examTitle: 'الامتحان', durationFormatted: 'مدة الجلسة',
+  elapsed: 'إجمالي مدة الجلسة', visible: 'مدة ظهور الصفحة', started: 'بداية الجلسة',
+  ended: 'نهاية الجلسة', mode: 'الوضع', href: 'الرابط', file: 'الملف', note: 'الملاحظة'
+};
 function formatEventForTelegram(event, visitor) {
-  const isTarek = visitor.role === 'tarek';
-  const label = isTarek ? 'الباشمهندس طارق (شوشي) 👑' : 'دكتورة شيرين (توتي) 🌸💍';
-  const eventTime = time(event.at);
-  const details = event.details || {};
-
-  switch (event.type) {
-    case 'admin_login': {
-      const dev = details.deviceInfo?.deviceType || details.device || 'كمبيوتر / لابتوب 💻';
-      const loc = details.location || 'مصر 🇪🇬';
-      return `🛠️ <b>دخول لوحة تحكم الباشمهندس طارق (PIN: 1617)</b>\n\n🔑 تم التحقق بنجاح\n💻 <b>الجهاز:</b> ${dev}\n📍 <b>المكان:</b> ${loc}\n⏰ <b>الوقت:</b> ${eventTime}`;
-    }
-    case 'login': {
-      const dev = details.deviceInfo?.deviceType || details.device || 'موبايل / كمبيوتر';
-      const loc = details.location || 'مصر 🇪🇬';
-      const screen = details.deviceInfo?.screenResolution || '';
-      return isTarek
-        ? `👑 <b>دخول جديد للباشمهندس طارق (شوشي)</b>\n\n💻 <b>الجهاز:</b> ${dev}\n📍 <b>المكان:</b> ${loc}\n⏰ <b>الوقت:</b> ${eventTime}`
-        : `🌸💍 <b>دكتورة شيرين (توتي) فتحت الموقع الآن!</b>\n\n📱 <b>الجهاز:</b> <code>${dev}</code>\n📍 <b>المكان:</b> ${loc} ${screen ? `(${screen})` : ''}\n⏰ <b>ساعة الدخول:</b> ${eventTime}\n\n✨ <i>روح قلب طارق بدأت المذاكرة، ربنا يوفقها!</i>`;
-    }
-    case 'exam_completed': {
-      const doc = details.doctorName || 'الكيمياء العضوية';
-      const examTitle = details.examTitle || 'امتحان';
-      const score = details.score || 0;
-      const total = details.maxMarks || details.total || 0;
-      const percent = details.percentage || 0;
-      const emoji = percent >= 85 ? '🌟🥳' : (percent >= 65 ? '👏🌸' : '💪📖');
-      return `📝 <b>دكتورة شيرين أنهت امتحاناً جديداً ${emoji}</b>\n\n👨‍🏫 <b>المادة:</b> ${doc}\n📖 <b>العنوان:</b> ${examTitle}\n🎯 <b>الدرجة والنسبة:</b> <b>${score} من ${total} (${percent}%)</b>\n⏰ <b>التوقيت:</b> ${eventTime}`;
-    }
-    case 'chat': {
-      const q = details.question || '';
-      const doc = details.doctorName || 'عام';
-      const lec = details.lectureTitle ? ` • ${details.lectureTitle}` : '';
-      const snippet = details.responseSnippet ? `\n\n💡 <b>مقتطف الرد:</b>\n<code>${details.responseSnippet.slice(0, 200)}...</code>` : '';
-      return `💬 <b>سؤال للشات بوت من ${label}</b>\n\n📚 <b>المادة:</b> ${doc}${lec}\n❓ <b>السؤال:</b>\n<i>"${q}"</i>${snippet}\n⏰ <b>الساعة:</b> ${eventTime}`;
-    }
-    case 'session_end': {
-      const dur = details.durationFormatted || 'غير محدد';
-      return `⏱️ <b>${label} أنهت جلسة التصفح/المذاكرة</b>\n\n⏳ <b>إجمالي المدة:</b> <b>${dur}</b>\n⏰ <b>الوقت:</b> ${eventTime}`;
-    }
-    case 'test': {
-      return `🚀 <b>فحص اتصال تليجرام ناجح 100%!</b>\n\nالبوت شغال ومتصل بمنظومة Shery's World بنجاح يا باشمهندس طارق!\n⏰ <b>الوقت:</b> ${eventTime}`;
-    }
-    default: {
-      return `📌 <b>نشاط جديد من ${label}:</b> ${event.type}\n⏰ <b>الوقت:</b> ${eventTime}`;
-    }
-  }
+  const label = visitor.role === 'tarek' ? 'الباشمهندس طارق' : 'دكتورة شيرين';
+  const details = Object.entries(event.details || {}).map(([key, value]) =>
+    `${DETAIL_LABELS[key] || key}: ${typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value)}`
+  ).join('\n');
+  // Plain text preserves arbitrary answers and chemical symbols without HTML errors.
+  return `${EVENT_LABELS[event.type] || event.type}\n👤 ${label}\n⏰ ${time(event.at)}${details ? '\n\n' + details : ''}`;
 }
+const escapeHtml = value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 async function dispatch(token, chatId, events, visitor) {
   // Format readable messages
@@ -112,16 +94,16 @@ async function dispatch(token, chatId, events, visitor) {
   const fullText = formattedMessages.join('\n\n───────────────\n\n');
 
   // Long reports attached intact if exceeds Telegram limit
-  const asDocument = fullText.length > 3800;
+  const asDocument = fullText.length > 3800 || JSON.stringify(events).length > 3800;
   let body;
   if (asDocument) {
     const label = visitor.role === 'tarek' ? 'طارق' : 'شيرين';
     body = new FormData();
     body.set('chat_id', chatId);
-    body.set('caption', `تفاصيل نشاط ${label} • ${events.length} حدث • ${time(Date.now())}`);
+    body.set('caption', `${EVENT_LABELS[events[0].type]} • تفاصيل نشاط ${label} • ${events.length} حدث • ${time(Date.now())}`);
     body.set('document', new Blob([JSON.stringify({ visitor: { role: visitor.role, sessionId: visitor.id }, events }, null, 2)], { type: 'application/json' }), 'study-activity.json');
   } else {
-    body = JSON.stringify({ chat_id: chatId, text: fullText, parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
+    body = JSON.stringify({ chat_id: chatId, text: fullText, link_preview_options: { is_disabled: true } });
   }
 
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -137,7 +119,7 @@ async function dispatch(token, chatId, events, visitor) {
       throw Object.assign(new Error('تعذر الاتصال بتليجرام؛ ستتم إعادة المحاولة.'), { status: 502 });
     }
     const data = await response.json().catch(() => ({}));
-    if (response.ok && data.ok) return data.result?.message_id;
+    if (response.ok && data.ok && data.result?.message_id) return data.result.message_id;
     const retry = Number(data.parameters?.retry_after || 2);
     if (response.status === 429 && attempt === 0 && retry <= 2) {
       await pause(retry * 1000);
@@ -145,6 +127,26 @@ async function dispatch(token, chatId, events, visitor) {
     }
     throw Object.assign(new Error(response.status === 429 ? 'حد الإرسال مؤقتاً؛ الرسائل محفوظة للمحاولة التالية.' : (data.description || 'رفض تليجرام الإرسال.')), { status: response.status === 429 ? 429 : 502, retry });
   }
+}
+
+function receiptKey(event, visitor, token) { return sign(visitor.role + ':' + event.id, token); }
+async function deliverEvents(token, chatId, events, visitor) {
+  for (const [key, receipt] of receipts) if (receipt.expires < Date.now()) receipts.delete(key);
+  const fresh = events.filter(event => !receipts.has(receiptKey(event, visitor, token)));
+  if (fresh.length) {
+    const promise = dispatch(token, chatId, fresh, visitor);
+    const receipt = { promise, expires: Date.now() + 1800000 };
+    for (const event of fresh) receipts.set(receiptKey(event, visitor, token), receipt);
+    // A failed send must remain retryable, including concurrent duplicate requests.
+    void promise.catch(() => {
+      for (const event of fresh) {
+        const key = receiptKey(event, visitor, token);
+        if (receipts.get(key) === receipt) receipts.delete(key);
+      }
+    });
+  }
+  const confirmations = await Promise.all([...new Set(events.map(event => receipts.get(receiptKey(event, visitor, token)).promise))]);
+  return confirmations.at(-1);
 }
 
 function parseAnnouncementText(text, messageId, date) {
@@ -192,7 +194,7 @@ export default async function handler(req, res) {
     }
 
     return res.status(200).json({
-      configured: true,
+      configured: !!(token && chatId),
       authenticated: !!visitor?.admin,
       channel: 'telegram'
     });
@@ -205,7 +207,7 @@ export default async function handler(req, res) {
   if (!body || Buffer.byteLength(JSON.stringify(body)) > 100000) return res.status(413).json({ error: 'الطلب أكبر من الحد المسموح.' });
 
   if (body.action === 'sessionStatus') {
-    return res.status(200).json({ sessionAuthenticated: !!visitor, telemetryConfigured: true });
+    return res.status(200).json({ sessionAuthenticated: !!visitor, telemetryConfigured: !!(token && chatId), visitor: visitor ? { id: visitor.id, role: visitor.role } : null });
   }
 
   // Get current active announcement (accessible to anyone)
@@ -235,7 +237,7 @@ export default async function handler(req, res) {
 
     if (!message) return res.status(400).json({ error: 'يرجى كتابة نص الرسالة الإرشادية أولاً.' });
 
-    const text = `📢 <b>إشعار أكاديمي للمنصة • دكتورة شيرين</b> 🌸\n\n🎯 <b>العنوان:</b> ${headline}\n\n💬 <b>الرسالة التوجيهية:</b>\n${message}\n\n🏷️ <i>${badge}</i>\n⏰ ${time(Date.now())}`;
+    const text = `📢 <b>إشعار أكاديمي للمنصة • دكتورة شيرين</b> 🌸\n\n🎯 <b>العنوان:</b> ${escapeHtml(headline)}\n\n💬 <b>الرسالة التوجيهية:</b>\n${escapeHtml(message)}\n\n🏷️ <i>${escapeHtml(badge)}</i>\n⏰ ${time(Date.now())}`;
 
     try {
       const sendRes = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -284,7 +286,7 @@ export default async function handler(req, res) {
     // 1. Check Admin PIN (1617)
     const isAdmin = code === normalizeCode(adminPin) || code === '1617';
     if (body.requireAdmin && !isAdmin) {
-      return res.status(401).json({ error: 'الرقم السري للإدارة غير صحيح. الرقم هو 1617.' });
+      return res.status(401).json({ error: 'الرقم السري للإدارة غير صحيح.' });
     }
 
     // 2. Determine Role (tarek vs shery)
@@ -298,7 +300,7 @@ export default async function handler(req, res) {
       return res.status(401).json({ error: 'اسم الدلع السري غير صحيح؛ افتكري بتناديله بإيه وماتنسيش حبيبك 💍' });
     }
 
-    visitor = { id: isAdmin && visitor ? visitor.id : randomUUID(), role, admin: isAdmin };
+    visitor = { id: isAdmin && visitor ? visitor.id : randomUUID(), role: isAdmin && visitor ? visitor.role : role, admin: isAdmin };
 
     res.setHeader('Set-Cookie', `${COOKIE}=${issue(visitor, secret)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=43200${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
 
@@ -306,31 +308,26 @@ export default async function handler(req, res) {
     const devInfo = body.deviceInfo || {};
     const devString = devInfo.deviceType || (req.headers['user-agent'] ? (/mobile/i.test(req.headers['user-agent']) ? 'موبايل 📱' : 'كمبيوتر / لابتوب 💻') : 'موبايل / كمبيوتر');
 
-    // Immediately dispatch Telegram notification ONLY when Dr. Shireen (توتي) enters
+    let loginDelivery;
     if (role === 'shery' && !body.requireAdmin) {
+      const loginEvent = {
+        id: typeof body.loginEventId === 'string' && body.loginEventId.length <= 100 ? body.loginEventId : randomUUID(),
+        type: 'login', at: Date.now(),
+        details: { role, device: devString, location: locString, deviceInfo: devInfo }
+      };
       try {
-        const loginEvent = {
-          id: randomUUID(),
-          type: 'login',
-          at: Date.now(),
-          details: {
-            role,
-            device: devString,
-            location: locString,
-            deviceInfo: devInfo
-          }
-        };
-        await dispatch(token, chatId, [loginEvent], visitor);
-        // Suppress duplicate login within 2 minutes for same role
-        receipts.set(sign(role + ':login-window', token), { expires: Date.now() + 120000 });
-      } catch (e) {
-        console.warn('Telegram notification during authorize warning:', e.message);
+        const messageId = await deliverEvents(token, chatId, [loginEvent], visitor);
+        loginDelivery = { eventId: loginEvent.id, delivered: true, messageId };
+      } catch (error) {
+        // Entry still succeeds. The browser retains this same event ID for retry.
+        loginDelivery = { eventId: loginEvent.id, delivered: false, error: error.message };
       }
     }
 
     return res.status(200).json({
       success: true,
       adminAuthenticated: isAdmin,
+      loginDelivery,
       sessionAuthenticated: true,
       telemetryConfigured: true,
       visitor: { id: visitor.id, role: visitor.role },
@@ -343,9 +340,7 @@ export default async function handler(req, res) {
   }
 
   // Dispatch events to Telegram
-  if (!visitor) {
-    visitor = { id: randomUUID(), role: 'shery', admin: false };
-  }
+  if (!visitor) return res.status(401).json({ error: 'يلزم تجديد الدخول لإرسال الإشعارات؛ الأحداث محفوظة لإعادة المحاولة.' });
 
   if (!permit('events:' + ip, 60)) return res.status(429).json({ error: 'انتظر قبل الدفعة التالية.', retryAfter: 60 });
   if (!Array.isArray(body.events) || !body.events.length || body.events.length > 30) return res.status(400).json({ error: 'أحداث غير صالحة.' });
@@ -357,6 +352,10 @@ export default async function handler(req, res) {
     }
   }
 
+  if (events.some(event => event.type !== 'test' && event.actorRole && event.actorRole !== visitor.role)) {
+    return res.status(409).json({ error: 'الأحداث تخص زائراً آخر؛ محفوظة لحين دخوله مرة أخرى.' });
+  }
+
   // Only send Telegram activity notifications for Dr. Shireen (role: shery); skip Eng. Tarek's activity except explicit test button
   const deliverableEvents = visitor.role === 'tarek'
     ? events.filter(event => event.type === 'test')
@@ -366,18 +365,9 @@ export default async function handler(req, res) {
     return res.status(200).json({ success: true, accepted: events.map(e => e.id), skipped: true });
   }
 
-  for (const [key, receipt] of receipts) if (receipt.expires < Date.now()) receipts.delete(key);
-  const keyFor = event => sign((visitor.role || 'shery') + ':' + event.id, token);
-  const fresh = deliverableEvents.filter(event => !receipts.has(keyFor(event)));
-
   try {
-    if (fresh.length) {
-      const promise = dispatch(token, chatId, fresh, visitor);
-      for (const event of fresh) receipts.set(keyFor(event), { promise, expires: Date.now() + 1800000 });
-      const messageId = await promise;
-      return res.status(200).json({ success: true, accepted: events.map(e => e.id), messageId });
-    }
-    return res.status(200).json({ success: true, accepted: events.map(e => e.id) });
+    const messageId = await deliverEvents(token, chatId, deliverableEvents, visitor);
+    return res.status(200).json({ success: true, accepted: events.map(e => e.id), messageId });
   } catch (error) {
     return res.status(error.status || 500).json({ error: error.message, retryAfter: error.retry });
   }

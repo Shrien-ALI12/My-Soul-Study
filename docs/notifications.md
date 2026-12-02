@@ -1,6 +1,8 @@
 # Notifications and study messages
 
-Activity is sent to Telegram only. The email section remains available for messages
+Activity for Shery is sent to Telegram only. Tarek study activity and owner login
+remain silent; an explicit test message is the exception. The email section
+remains available for messages
 to Shery, selectable templates and automatic exam reports. Redis and `/api/sessions`
 are removed; existing browser study data is left intact.
 
@@ -29,9 +31,10 @@ variable afterwards. No token is returned by either API or embedded in client JS
 Email sending now fails explicitly when configuration is missing or the provider
 rejects delivery. A provider accepting a message does not guarantee inbox placement.
 
-The nickname study gate does not depend on Telegram configuration. If no signing
-secret is available, the study UI can open but notifications remain queued. When
-the API is unavailable, built-in nicknames can open the local bundled study UI;
+The nickname study gate does not depend on Telegram delivery succeeding. The
+current server retains a legacy provider fallback, overridden by deployment
+environment variables. Session signatures use a high-entropy server secret or
+provider credential, never a public shared string. When the API is unavailable, built-in nicknames can open the local bundled study UI;
 this is a convenience gate, not a private-content authentication boundary. It never
 grants administrator or server API access. Explicit invalid-code responses are
 still rejected. Administration always requires server verification and its PIN.
@@ -46,15 +49,33 @@ text and evaluation; notes, study additions, points and rewards; email send even
 
 Passwords and API keys are excluded. Draft text is not recorded while typing.
 Uploaded files/images/audio are represented by names, sizes or links when available;
-the activity channel is **not a backup of their binary contents**. Large text
-reports are sent as JSON documents or numbered fragments without text truncation.
+the activity channel is **not a backup of their binary contents**. All event details
+are included in plain-text messages, including full chat replies,
+file/button names and session durations. Chemical symbols and user text are not
+interpreted as Telegram HTML. Large text reports are sent as JSON documents or
+numbered fragments without text truncation.
 
 ## Delivery guarantees and limits
 
 Events start dispatching automatically after about 200 ms (critical events immediately),
 with closely spaced actions grouped and a short pacing interval. A 12-second timer
 checks for pending retries. Events are stored in a browser outbox until the
-server confirms Telegram acceptance. Failed requests retain events for retry.
+server confirms Telegram acceptance with a message ID. Failed requests retain events
+for retry. Server-side duplicate requests await the original provider response;
+failed receipts are removed rather than silently acknowledged on the next retry.
+
+The gate generates one login event ID. Authorization attempts immediate delivery
+and returns an explicit delivery result. If it fails or the request times out,
+the browser retains that same login ID in its outbox and retries. A confirmed
+server login is not queued again. Each page load also records `session_start`,
+including returning visitors who already unlocked the nickname gate. Background
+and restored pages record pause/resume events.
+
+Admin elevation preserves the study visitor's role. Shery's pending events are
+retained while Tarek uses the browser, and wait until Shery is signed in again.
+Anonymous or expired-cookie requests are rejected, not assumed to be Shery;
+the browser keeps the events and requests renewed authorization. Offline study
+entry is explicitly marked unauthenticated and probes for API recovery.
 The activity panel distinguishes queued, failed and confirmed batches; it shows
 records for the current browser. Cross-device history is available in Telegram.
 
@@ -74,6 +95,8 @@ per instance; a public/high-traffic deployment needs a shared edge rate limit.
 `node scripts/verify-notifications.mjs` mocks **all** outgoing Telegram/email
 requests. It checks authentication, origin checks, credential isolation, duplicate
 retries, long reports, error handling, redaction and the persistent browser queue.
-The browser notification regression also intercepts local notification APIs.
+The login browser regression mocks provider requests and checks failed-provider
+recovery, offline entry, blocked browser storage and returning visits. The browser
+notification regression also intercepts local notification APIs.
 Do not run the older general browser scripts against a configured live server
 without intercepting `/api/telegram` and `/api/send-email` first.

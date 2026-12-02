@@ -5,6 +5,7 @@ const LOG_KEY = 'shery_telegram_delivery_v2';
 const AUTH_STATE_KEY = 'shery_notification_auth_v1';
 const defaults = { enabled: true, notifyLogin: true, notifyExams: true, notifyChat: true, notifySessionEnd: true, notifyActions: true };
 let memoryQueue;
+let authorizedVisitor;
 let inFlight = null;
 const inFlightIds = new Set();
 let retryAt = 0;
@@ -13,10 +14,10 @@ let lastAttemptAt = 0;
 let authState;
 let authProbe = null;
 let nextAuthProbeAt = 0;
-function getAuthState() { try { return sessionStorage.getItem(AUTH_STATE_KEY) || authState; } catch { return authState; } }
+function getAuthState() { if (authState) return authState;try { return sessionStorage.getItem(AUTH_STATE_KEY); } catch { return null; } }
 function setAuthState(value) { authState = value;try { sessionStorage.setItem(AUTH_STATE_KEY, value); } catch {} }
 function scheduleFlush() {
-  if (flushTimer || !queue().length) return;
+  if (flushTimer || !eligibleEvents().length) return;
   flushTimer = setTimeout(() => { flushTimer = null; void flushTelegramQueue(); }, Math.max(200, 1100 - (Date.now() - lastAttemptAt)));
 }
 let lastError = '';
@@ -43,22 +44,26 @@ export function sanitizeDetails(value, key = '') {
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, sanitizeDetails(v, k)]));
   return value;
 }
-function isTarekVisitor() {
+function currentVisitor() {
+  if (authorizedVisitor) return authorizedVisitor;
   try {
-    const authVisitor = JSON.parse(sessionStorage.getItem('shery_authorized_visitor') || 'null');
-    if (authVisitor?.role === 'tarek') return true;
-    const currentVisitor = JSON.parse(sessionStorage.getItem('shery_current_visitor') || 'null');
-    if (currentVisitor?.role === 'tarek') return true;
-  } catch {}
-  return false;
+    return JSON.parse(sessionStorage.getItem('shery_authorized_visitor') || 'null') ||
+      JSON.parse(sessionStorage.getItem('shery_current_visitor') || 'null');
+  } catch { return null; }
+}
+function eligibleEvents() {
+  const role = currentVisitor()?.role;
+  return queue().filter(event => event.type === 'test' ||
+    (role !== 'tarek' && (!event.actorRole || !role || event.actorRole === role)));
 }
 export function trackActivity(type, details = {}, options = {}) {
   if (typeof window === 'undefined') return;
-  if (type !== 'test' && isTarekVisitor()) return;
+  if (type !== 'test' && currentVisitor()?.role === 'tarek') return;
   const config = getTelegramConfig();
   const flag = type === 'chat' ? 'notifyChat' : type.startsWith('exam') || type === 'essay_answer' ? 'notifyExams' : type === 'login' ? 'notifyLogin' : type === 'session_end' ? 'notifySessionEnd' : 'notifyActions';
   if (!config.enabled || !config[flag]) return;
-  const event = { id: crypto.randomUUID(), type, at: Date.now(), details: sanitizeDetails(details) };
+  const event = { id: options.id || crypto.randomUUID(), type, at: Date.now(), actorRole: currentVisitor()?.role, details: sanitizeDetails(details) };
+  if (queue().some(item => item.id === event.id)) return event.id;
   const encoded = JSON.stringify(event.details);
   if (new TextEncoder().encode(encoded).length > 80000) {
     const characters = Array.from(encoded);
@@ -74,11 +79,8 @@ function rememberVisitor(data) {
   const pending = data.sessionAuthenticated === false || data.telemetryConfigured === false;
   setAuthState(pending ? 'pending' : 'ready');
   nextAuthProbeAt = 0;
+  authorizedVisitor = data.visitor;
   try { sessionStorage.setItem('shery_authorized_visitor', JSON.stringify(data.visitor)); } catch {}
-  if (data.visitor?.role === 'tarek') {
-    memoryQueue = queue().filter(event => event.type === 'test');
-    persist();
-  }
   if (pending) lastError = 'المذاكرة متاحة؛ الإشعارات في الانتظار لحين تجهيز الربط والاتصال بالسيرفر.';
   return data;
 }
@@ -86,23 +88,35 @@ function localStudyEntry(code) {
   // This only opens the bundled study UI. It never grants server/admin access.
   const normalized = String(code || '').trim().toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
   const role = normalized === 'توتي' ? 'shery' : (normalized === 'شوشي' || normalized === '1617') ? 'tarek' : null;
-  return role ? rememberVisitor({ success: true, sessionAuthenticated: true, telemetryConfigured: true, visitor: { id: crypto.randomUUID(), role } }) : null;
+  return role ? rememberVisitor({ success: true, sessionAuthenticated: false, telemetryConfigured: false, visitor: { id: crypto.randomUUID(), role } }) : null;
 }
 export async function authorizeVisitor(code, { requireAdmin = false, deviceInfo = null } = {}) {
+  const loginEventId = crypto.randomUUID();
+  const completeEntry = data => {
+    rememberVisitor(data);
+    if (!requireAdmin && data.visitor?.role === 'shery') {
+      if (data.loginDelivery?.delivered && data.loginDelivery.messageId) {
+        log({ success: true, count: 1, messageId: data.loginDelivery.messageId });
+      } else {
+        trackActivity('login', { role: 'shery', deviceInfo, location: data.location, recovered: true }, { immediate: true, id: data.loginDelivery?.eventId || loginEventId });
+      }
+    }
+    return data;
+  };
   let response;
   try {
-    response = await fetch('/api/telegram', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'authorize', code, requireAdmin, deviceInfo }), signal: AbortSignal.timeout(12000) });
+    response = await fetch('/api/telegram', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'authorize', code, requireAdmin, deviceInfo, loginEventId }), signal: AbortSignal.timeout(12000) });
   } catch {
     const entry = !requireAdmin && localStudyEntry(code);
-    if (entry) return entry;
+    if (entry) return completeEntry(entry);
     throw new Error('تعذر الاتصال للتحقق من الدخول؛ راجع الاتصال وحاول مرة أخرى.');
   }
   const data = await response.json().catch(() => ({}));
   if (requireAdmin && response.ok && data.adminAuthenticated !== true) throw new Error(data.error || 'يلزم إدخال بيانات دخول الإدارة الصحيحة.');
-  if (response.ok && data.success && data.visitor?.id && ['shery', 'tarek'].includes(data.visitor.role)) return rememberVisitor(data);
+  if (response.ok && data.success && data.visitor?.id && ['shery', 'tarek'].includes(data.visitor.role)) return completeEntry(data);
   if (!requireAdmin && (response.status >= 500 || [404, 405].includes(response.status) || (response.ok && !data.success))) {
     const entry = localStudyEntry(code);
-    if (entry) return entry;
+    if (entry) return completeEntry(entry);
   }
   throw new Error(data.error || 'تعذر تسجيل الدخول؛ تأكد من بياناتك وحاول مرة أخرى.');
 }
@@ -121,7 +135,10 @@ async function resumeNotificationSession(force) {
       const response = await fetch('/api/telegram', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sessionStatus' }), signal: AbortSignal.timeout(8000) });
       const data = await response.json();
       if (response.ok && data.telemetryConfigured) {
-        if (data.sessionAuthenticated) { setAuthState('ready');return flushTelegramQueue({ force: true }); }
+        if (data.sessionAuthenticated) {
+          if (data.visitor) { authorizedVisitor = data.visitor;try { sessionStorage.setItem('shery_authorized_visitor', JSON.stringify(data.visitor)); } catch {} }
+          setAuthState('ready');lastError = '';return flushTelegramQueue({ force: true });
+        }
         window.dispatchEvent(new Event('shery:auth-required'));
       }
     } catch { /* Study access remains available while the API is unavailable. */ }
@@ -131,16 +148,18 @@ async function resumeNotificationSession(force) {
   return authProbe;
 }
 export function flushTelegramQueue({ keepalive = false, force = false } = {}) {
+  if (!eligibleEvents().length) return Promise.resolve(null);
+  if (getAuthState() === 'pending') return keepalive ? Promise.resolve(null) : resumeNotificationSession(force);
   if (inFlight && !keepalive) return inFlight;
   if (!force && !keepalive && Date.now() - lastAttemptAt < 1100) { scheduleFlush();return Promise.resolve(null); }
   if (!queue().length || (!force && Date.now() < retryAt) || !getTelegramConfig().enabled) return Promise.resolve(null);
   const batch = [];
-  for (const event of queue().filter(event => !inFlightIds.has(event.id))) {
+  for (const event of eligibleEvents().filter(event => !inFlightIds.has(event.id))) {
     if (batch.length >= 20 || new TextEncoder().encode(JSON.stringify({ events: [...batch, event] })).length > 48000) break;
     batch.push(event);
   }
   // A single large study answer is delivered intact in a normal request.
-  if (!batch.length && !keepalive) batch.push(queue().find(event => !inFlightIds.has(event.id)));
+  if (!batch.length && !keepalive) batch.push(eligibleEvents().find(event => !inFlightIds.has(event.id)));
   if (!batch.length) return Promise.resolve(null);
   lastAttemptAt = Date.now();
   for (const event of batch) inFlightIds.add(event.id);
@@ -148,21 +167,22 @@ export function flushTelegramQueue({ keepalive = false, force = false } = {}) {
     try {
       const response = await fetch('/api/telegram', { method: 'POST', credentials: 'same-origin', keepalive, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events: batch }), signal: AbortSignal.timeout(20000) });
       const result = await response.json().catch(() => ({}));
-      if (response.status === 401 && getAuthState() !== 'pending') {
+      if ([401, 409].includes(response.status)) {
+        setAuthState('pending');
         try { sessionStorage.removeItem('shery_study_gate_unlocked'); } catch {}
         window.dispatchEvent(new Event('shery:auth-required'));
       }
-      if (!response.ok || !result.success || !Array.isArray(result.accepted)) {
+      if (!response.ok || !result.success || !Array.isArray(result.accepted) || (!result.skipped && !result.messageId)) {
         retryAt = Date.now() + Math.max(15, Number(result.retryAfter || 30)) * 1000;
         throw Error(result.error || 'لم يؤكد السيرفر وصول الدفعة.');
       }
       const accepted = new Set(result.accepted);
       memoryQueue = queue().filter(event => !accepted.has(event.id));persist();lastError = '';retryAt = 0;
-      log({ success: true, count: accepted.size, messageId: result.messageId });
+      log({ success: true, skipped: !!result.skipped, count: accepted.size, messageId: result.messageId });
       return result;
     } catch (error) {
       lastError = error.message;retryAt = Math.max(retryAt, Date.now() + 30000);log({ success: false, error: lastError });return null;
-    } finally { for (const event of batch) inFlightIds.delete(event.id);if (inFlight === requestPromise) inFlight = null; if (queue().length && Date.now() >= retryAt) scheduleFlush(); }
+    } finally { for (const event of batch) inFlightIds.delete(event.id);if (inFlight === requestPromise) inFlight = null; if (eligibleEvents().length && Date.now() >= retryAt) scheduleFlush(); }
   })();
   if (!inFlight) inFlight = requestPromise;
   return requestPromise;

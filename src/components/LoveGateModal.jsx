@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import { Heart, Sparkles, Lock, ArrowLeft, ShieldCheck, KeyRound } from 'lucide-react';
 import { setVisitorIdentity, getDeviceInfo } from '../services/activityTracker.js';
-import { notifySheryLogin, authorizeVisitor } from '../services/telegramService.js';
+import { authorizeVisitor } from '../services/telegramService.js';
 
 export default function LoveGateModal({ isOpen, onUnlock }) {
   const [nicknameInput, setNicknameInput] = useState('');

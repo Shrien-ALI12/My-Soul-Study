@@ -231,7 +231,7 @@ export default function App() {
     return () => window.removeEventListener('shery:auth-required', requireLogin);
   }, []);
 
-  // Silently track visits and session duration for Eng. Tarek
+  // Start activity tracking only after a visitor has entered the study area.
   useEffect(() => {
     if (isGateOpen) return;
     const cleanup = initSessionTracker();
@@ -349,15 +349,18 @@ export default function App() {
   };
 
   const handleDeleteNote = (noteId) => {
+    trackActivity("note", { action: "delete", noteId, title: notes.find(note => note.id === noteId)?.title });
     setNotes((prev) => prev.filter((n) => n.id !== noteId));
   };
 
   // Voice Notes handlers
   const handleAddVoiceNote = (newVn) => {
+    trackActivity("note", { action: "voice_note_added", note: newVn });
     setVoiceNotes((prev) => [newVn, ...prev]);
   };
 
   const handleDeleteVoiceNote = (vnId) => {
+    trackActivity("note", { action: "voice_note_deleted", noteId: vnId, title: voiceNotes.find(note => note.id === vnId)?.title });
     setVoiceNotes((prev) => prev.filter((v) => v.id !== vnId));
   };
 

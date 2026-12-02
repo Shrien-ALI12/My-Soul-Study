@@ -38,7 +38,7 @@ export default function TelegramActivityPanel() {
     <div className="space-y-2 max-h-80 overflow-auto">
       {delivery.logs.map((log, i) => <div key={`${log.at}-${i}`} className={`p-3 rounded-xl border text-xs ${log.success ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-800 border-rose-200'}`}>
         <p>{new Date(log.at).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' })}</p>
-        <p>{log.success ? `تم تأكيد ${log.count} حدث • رسالة ${log.messageId}` : log.error}</p>
+        <p>{log.success ? (log.skipped ? `تم تجاهل ${log.count} حدث حسب إعدادات صمت طارق` : `تم تأكيد ${log.count} حدث • رسالة ${log.messageId}`) : log.error}</p>
       </div>)}
       {!delivery.logs.length && <p className="text-sm text-slate-500">لا توجد محاولات مسجلة على الجهاز الحالي.</p>}
     </div>

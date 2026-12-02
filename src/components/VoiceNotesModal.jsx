@@ -1,3 +1,4 @@
+import { trackActivity } from '../services/telegramService.js';
 import React, { useState, useRef } from 'react';
 import { X, Mic, Play, Pause, Heart, Sparkles, Volume2, RotateCcw, Clock } from 'lucide-react';
 
@@ -9,6 +10,7 @@ export default function VoiceNotesModal({ isOpen, onClose, voiceNotes = [] }) {
   if (!isOpen) return null;
 
   const handlePlayPause = (note) => {
+    trackActivity('action', { action: playingId === note.id ? 'voice_note_paused' : 'voice_note_played', noteId: note.id, title: note.title, duration: note.durationSeconds });
     if (playingId === note.id) {
       if (audioRef.current) {
         audioRef.current.pause();

@@ -93,6 +93,7 @@ async function intercept(params) {
  await click('قاعة امتحانات');await click('ابدأي الاختبار');
  await evaluate(`document.querySelector('[aria-label="قاعة الامتحانات"] button.w-full.text-right').click()`);await delay(120);
  await click('تسليم الامتحان');await delay(150);await close();
+ await menu('تايمر التركيز');await click('ابدأي المذاكرة');await click('إيقاف مؤقت');await close();
  await menu('الكشكول');await click('ملاحظة جديدة');
  await setValue('input[placeholder^="مثال: ميكانيزم"]','ملاحظة اختبار محلي');
  await setValue('textarea[placeholder^="اكتبي الملاحظة"]','نص الملاحظة الكامل للفحص المحلي.');
@@ -109,15 +110,17 @@ async function intercept(params) {
  assert.ok(events.some(e=>e.type==='exam_completed'));
  assert.ok(events.some(e=>e.type==='note'));
  assert.ok(events.some(e=>e.type==='points'));
+ assert.ok(events.some(e=>e.details.action==='timer_started'&&e.details.mode==='focus'));
+ assert.ok(events.some(e=>e.details.action==='timer_paused'&&e.details.remainingSeconds>0));
  assert.ok(!JSON.stringify(events).includes('mock-admin-test'));
  await click('إرسال رسائل الإيميل');await delay(100);
- await setValue('[aria-label="مود رسالة الإيميل"]','حب ودعم');await setValue('[aria-label="وقت رسالة الإيميل"]','الصباح');await click('صباح الخير');
+ await setValue('[aria-label="مود رسالة الإيميل"]','حب ورومانسية');await setValue('[aria-label="وقت رسالة الإيميل"]','الصباح');await click('صباح الخير');
  const draft=await evaluate(`document.querySelector('[role=dialog] textarea').value`);assert.ok(draft.includes('صباح'));
  await click('معاينة شكل الإيميل');assert.ok(await evaluate(`!!document.querySelector('iframe[title="معاينة الإيميل"]')`));
- await click('إرسال الإشعار لبريد شيرين الآن');await delay(120);
+ await click('إرسال لبريد شيرين');await delay(120);
  const sent=apiCalls.find(r=>r.path==='/api/send-email'&&r.method==='POST'&&r.body.type==='custom_tarek_message');assert.ok(sent.body.text.includes('صباح'));
  assert.ok(!('resendApiKey' in sent.body));
- rejectEmail=true;await click('إرسال الإشعار لبريد شيرين الآن');await delay(150);assert.ok((await evaluate(`document.body.innerText`)).includes('Mock email provider unavailable'));
+ rejectEmail=true;await click('إرسال لبريد شيرين');await delay(150);assert.ok((await evaluate(`document.body.innerText`)).includes('Mock email provider unavailable'));
  for(const width of [320,375,768,1440]){await viewport(width);assert.ok(await evaluate(`document.documentElement.scrollWidth<=innerWidth+2`));}
  await viewport(375,812);await screenshot('notification-email-mobile');
  assert.ok(apiCalls.every(call=>['/api/telegram','/api/send-email'].includes(call.path)));

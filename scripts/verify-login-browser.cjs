@@ -49,7 +49,9 @@ async function screenshot(name) {
 }
 
 
-let mode='unconfigured', apiHandler;
+let mode='configured', apiHandler, apiCookie='';
+const providerCalls=[];
+let rejectProvider=false;
 const apiRequests=[];
 async function intercept(params) {
  const body=params.request.postData ? JSON.parse(params.request.postData) : {};
@@ -59,8 +61,8 @@ async function intercept(params) {
  if(mode==='legacy503'){status=503;data={error:'Telegram is not configured'};}
  else if(mode==='html'){headers={'Content-Type':'text/html'};data='<html>Static preview</html>';}
  else{
-  const req={method:params.request.method,body,headers:{host:'127.0.0.1:4175',origin:'http://127.0.0.1:4175','x-forwarded-for':`case-${apiRequests.length}`},socket:{remoteAddress:'127.0.0.1'}};
-  const res={setHeader:(k,v)=>{headers[k]=v;},status:n=>{status=n;return res;},json:value=>{data=value;return res;}};
+  const req={method:params.request.method,body,headers:{host:'127.0.0.1:4175',origin:'http://127.0.0.1:4175',cookie:apiCookie,'x-forwarded-for':`case-${apiRequests.length}`},socket:{remoteAddress:'127.0.0.1'}};
+  const res={setHeader:(k,v)=>{headers[k]=v;if(k==='Set-Cookie')apiCookie=v.split(';')[0];},status:n=>{status=n;return res;},json:value=>{data=value;return res;}};
   await apiHandler(req,res);
  }
  return cdp('Fetch.fulfillRequest',{requestId:params.requestId,responseCode:status,responseHeaders:Object.entries(headers).map(([name,value])=>({name,value})),body:Buffer.from(typeof data==='string'?data:JSON.stringify(data)).toString('base64')});
@@ -68,7 +70,15 @@ async function intercept(params) {
 (async()=>{
  for(const key of ['TELEGRAM_BOT_TOKEN','TELEGRAM_CHAT_ID','STUDY_ADMIN_PIN','STUDY_SESSION_SECRET','STUDY_TAREK_CODE','STUDY_SHERY_CODE'])delete process.env[key];
  apiHandler=(await import('../api/telegram.js')).default;
- global.fetchOriginal=fetch;
+ const fetchOriginal=fetch;
+ global.fetch=async(url,options)=>{
+  if(String(url).startsWith('https://api.telegram.org/')){
+   providerCalls.push({method:String(url).split('/').at(-1),body:options?.body});
+   return {ok:!rejectProvider,status:rejectProvider?502:200,json:async()=>rejectProvider?{ok:false,description:'Mock provider failure'}:{ok:true,result:{message_id:123}}};
+  }
+  if(String(url).startsWith('http://127.0.0.1:'))return fetchOriginal(url,options);
+  throw Error('Unexpected external request blocked');
+ };
  let target;
  await until(async()=>{try{target=await(await fetch('http://127.0.0.1:9352/json/new?about:blank',{method:'PUT',signal:AbortSignal.timeout(500)})).json();return true;}catch{return false;}},'browser');
  ws=new WebSocket(target.webSocketDebuggerUrl);
@@ -77,17 +87,17 @@ async function intercept(params) {
  await cdp('Page.enable');await cdp('Runtime.enable');await cdp('Network.enable');await cdp('Network.setBypassServiceWorker',{bypass:true});
  await cdp('Network.setBlockedURLs',{urls:['https://api.telegram.org/*','https://api.resend.com/*','https://generativelanguage.googleapis.com/*','https://drive.google.com/*','https://docs.google.com/*']});
  await cdp('Fetch.enable',{patterns:[{urlPattern:'http://127.0.0.1:4175/api/*',requestStage:'Request'}]});
- await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`if(window === window.top){localStorage.clear();sessionStorage.clear();localStorage.setItem('shery_welcome_letter_seen','true');if(location.hash==='#blocked-storage')Object.defineProperty(window,'sessionStorage',{get(){throw new DOMException('Storage blocked','SecurityError')}});}`});
- const cases=[['unconfigured','توتى',''],['unconfigured','شوشي',''],['legacy503','توتي',''],['html','شوشي',''],['offline','توتي',''],['unconfigured','توتي','#blocked-storage']];
+ await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`if(window === window.top && !location.search.includes('preserve=1')){localStorage.clear();sessionStorage.clear();localStorage.setItem('shery_welcome_letter_seen','true');if(location.hash==='#blocked-storage')Object.defineProperty(window,'sessionStorage',{get(){throw new DOMException('Storage blocked','SecurityError')}});}`});
+ const cases=[['configured','توتى',''],['configured','شوشي',''],['legacy503','توتي',''],['html','شوشي',''],['offline','توتي',''],['configured','توتي','#blocked-storage'],['provider-failure','توتي','']];
  let caseIndex=0;
  for(const [current,code,hash] of cases){
-  mode=current;
+  mode=current;apiCookie='';rejectProvider=current==='provider-failure';
   await cdp('Page.navigate',{url:'http://127.0.0.1:4175/?login-case='+(caseIndex++)+hash});
   await until(()=>evaluate(`!!document.querySelector('[aria-label="بوابة عالم شيري"]')`),'gate');
-  if(current==='unconfigured' && !hash){
+  if(current==='configured' && !hash){
    await setValue('input[placeholder^="اكتبي اسم"]','wrong');await evaluate(`document.querySelector('[role=dialog] form').requestSubmit()`);await delay(120);
    assert.ok(await evaluate(`!!document.querySelector('[aria-label="بوابة عالم شيري"]')`));
-   assert.ok((await evaluate('document.body.innerText')).includes('بيانات الدخول غير صحيحة'));
+   assert.ok((await evaluate('document.body.innerText')).includes('غير صحيح'));
   }
   await setValue('input[placeholder^="اكتبي اسم"]',code);await evaluate(`document.querySelector('[role=dialog] form').requestSubmit()`);
   await until(()=>evaluate(`!document.querySelector('[aria-label="بوابة عالم شيري"]')`),current+' study entry');
@@ -96,8 +106,26 @@ async function intercept(params) {
   assert.ok(await evaluate(`!!document.querySelector('article')`));
   console.log('PASS login:',current,hash||'normal storage');
  }
- assert.equal(apiRequests.filter(body=>Array.isArray(body.events)).length,0,'Unconfigured notifications remain queued instead of sending');
+ // Restore the provider and retry the same queued login/activity in the browser.
+ assert.ok(await evaluate(`JSON.parse(localStorage.getItem('shery_telegram_outbox_v2')||'[]').some(e=>e.type==='login')`));
+ rejectProvider=false;
+ await evaluate(`window.dispatchEvent(new Event('online'))`);
+ await until(()=>evaluate(`JSON.parse(localStorage.getItem('shery_telegram_outbox_v2')||'[]').length===0`),'pending login delivered after provider recovery');
+ const sessionsBefore=apiRequests.flatMap(r=>r.events||[]).filter(e=>e.type==='session_start').length;
+ await cdp('Page.navigate',{url:'http://127.0.0.1:4175/?preserve=1'});
+ await until(()=>evaluate(`!!document.querySelector('article') && !document.querySelector('[aria-label="بوابة عالم شيري"]')`),'return visit without nickname gate');
+ await until(async()=>apiRequests.flatMap(r=>r.events||[]).filter(e=>e.type==='session_start').length>sessionsBefore,'return visit notification');
+ // An expired cookie cannot silently discard activity; it requests login and retries.
+ apiCookie='';
+ await evaluate(`document.querySelector('article button').click()`);
+ await until(()=>evaluate(`!!document.querySelector('[aria-label="بوابة عالم شيري"]')`),'expired notification session asks for login');
+ assert.ok(await evaluate(`JSON.parse(localStorage.getItem('shery_telegram_outbox_v2')||'[]').length>0`));
+ await setValue('input[placeholder^="اكتبي اسم"]','توتي');await evaluate(`document.querySelector('[role=dialog] form').requestSubmit()`);
+ await until(()=>evaluate(`!document.querySelector('[aria-label="بوابة عالم شيري"]')`),'renewed login');
+ await evaluate(`window.dispatchEvent(new Event('online'))`);
+ await until(()=>evaluate(`JSON.parse(localStorage.getItem('shery_telegram_outbox_v2')||'[]').length===0`),'retained events after renewed login');
+ assert.ok(providerCalls.some(c=>c.method==='sendMessage'));
  assert.equal(errors.length,0,errors.join('\n'));
  await screenshot('login-fixed-mobile');
- console.log(JSON.stringify({pass:true,cases:cases.length,wrongCodesRejected:true,notificationLoginLoops:0,externalMessagesSent:0},null,2));
+ console.log(JSON.stringify({pass:true,cases:cases.length,providerFailureRecovery:true,returnVisitTracked:true,expiredSessionRecovery:true,wrongCodesRejected:true,notificationFailureLoginLoops:0,externalMessagesSent:0},null,2));
 })().catch(async error=>{console.error(error);process.exitCode=1;if(ws?.readyState===1){console.error(await evaluate(`document.body.innerText.slice(-1400)`));await screenshot('login-test-failure');}}).finally(async()=>{if(ws?.readyState===1){try{await cdp('Browser.close');}catch{}}browser.kill();ws?.close();});

@@ -1,3 +1,4 @@
+import { trackActivity } from '../services/telegramService.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Play, Pause, RotateCcw, Sparkles, Volume2, VolumeX, Heart, Check, Clock, CloudRain, Coffee, Waves, Bell } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -38,6 +39,7 @@ export default function FocusTimerModal({ isOpen, onClose, onEarnPoints }) {
     } else if (timeLeft === 0 && isRunning) {
       setIsRunning(false);
       setSessionFinished(true);
+      trackActivity('action', { action: 'timer_completed', mode, durationSeconds: TIMER_MODES[mode].time }, { immediate: true });
       stopAmbientSound();
       playCompletionChime();
       confetti({ particleCount: 90, spread: 75 });
@@ -275,7 +277,7 @@ export default function FocusTimerModal({ isOpen, onClose, onEarnPoints }) {
         {/* Action Controls */}
         <div className="flex flex-wrap items-center justify-center gap-3 mb-6">
           <button
-            onClick={() => setTimeLeft(TIMER_MODES[mode].time)}
+            onClick={() => { trackActivity('action', { action: 'timer_reset', mode, remainingSeconds: timeLeft });setTimeLeft(TIMER_MODES[mode].time); }}
             className="p-3 rounded-2xl bg-pink-50 hover:bg-pink-100 text-slate-600 hover:text-pink-600 transition-colors cursor-pointer"
             title="إعادة التايمر"
           >
@@ -283,7 +285,7 @@ export default function FocusTimerModal({ isOpen, onClose, onEarnPoints }) {
           </button>
 
           <button
-            onClick={() => setIsRunning(!isRunning)}
+            onClick={() => { trackActivity('action', { action: isRunning ? 'timer_paused' : 'timer_started', mode, remainingSeconds: timeLeft });setIsRunning(!isRunning); }}
             className="py-3 px-4 sm:px-8 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-400 hover:from-pink-600 hover:to-rose-500 text-white font-bold text-sm sm:text-base shadow-md shadow-pink-200 transition-all hover:scale-105 flex items-center justify-center gap-2 cursor-pointer"
           >
             {isRunning ? (
