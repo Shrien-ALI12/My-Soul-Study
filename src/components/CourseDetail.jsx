@@ -9,6 +9,8 @@ import DoctorExamModal from './DoctorExamModal.jsx';
 import DoctorEssayExamModal from './DoctorEssayExamModal.jsx';
 import { getFileResource } from '../services/fileResources.js';
 import { getFileStudy } from '../services/catalogService.js';
+import { StudyRoadmap, StudySections } from './StudyRoadmap.jsx';
+import FileStudyPlan from './FileStudyPlan.jsx';
 
 export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbot, isSplitView, onToggleSplitView, onLectureChange, autoOpenExam = false }) {
   const files = course.lectures || [];
@@ -36,6 +38,13 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
   ];
 
   const isHanyDoctor = course.id === 'doc-hany' || course.nameAr.includes('هاني');
+  const isWagdyDoctor = course.id === 'doc-fandij';
+  const hasEssayExam = (study?.essayQuestions?.length || 0) > 0;
+  const openStudyFile = file => {
+    setSelectedId(file.id);
+    setActiveTab('study');
+    requestAnimationFrame(() => document.querySelector('.lecture-viewer')?.scrollIntoView({ block: 'start' }));
+  };
 
   const handleTabClick = (tabId) => {
     setActiveTab(tabId);
@@ -69,6 +78,7 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
         </div>
       </header>
 
+      {isWagdyDoctor && <StudyRoadmap files={files} selectedFile={selectedFile} study={study} onSelect={openStudyFile} />}
       {/* Doctor Hany Ibrahim Guidance & Roadmap Banner */}
       {isHanyDoctor && (
         <div className="rounded-3xl p-5 sm:p-7 bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white shadow-xl shadow-pink-200/50 space-y-4">
@@ -146,16 +156,16 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
       <div className="lecture-layout grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         <aside className="lecture-sidebar min-w-0 lg:col-span-4 space-y-3" aria-label="ملفات الدكتور">
           <h3 className="flex flex-wrap justify-between gap-2 text-sm font-bold text-slate-700"><span>محاضرات وملفات {course.nameAr}</span><span className="text-pink-600">{files.length} ملفات</span></h3>
-          {files.length === 0 ? <div className="glass-card rounded-2xl p-5 border border-pink-200 text-sm text-slate-500">مجلد الدكتور فاضي حالياً. الملفات هتظهر هنا بعد إضافتها وربطها بالموقع.</div> : files.map(file => (
+          {files.length === 0 ? <div className="glass-card rounded-2xl p-5 border border-pink-200 text-sm text-slate-500">مجلد الدكتور فاضي حالياً. الملفات هتظهر هنا بعد إضافتها وربطها بالموقع.</div> : files.map((file, index) => (
             <button type="button" key={file.id} onClick={() => selectFile(file)} aria-pressed={selectedFile?.id === file.id} className={`block w-full text-right rounded-2xl p-4 border transition-colors ${selectedFile?.id === file.id ? 'border-pink-500 bg-pink-50 shadow-sm' : 'border-pink-200 bg-white hover:bg-pink-50/50'}`}>
               <span className="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs"><span className="font-bold text-pink-600">{getFileResource(file).fileType}</span><span className="text-slate-400">{file.date}</span></span>
-              <span className="block text-sm font-bold text-slate-800 leading-relaxed">{file.title}</span>
+              <span className="block text-sm font-bold text-slate-800 leading-relaxed">{isWagdyDoctor ? `${index + 1}. ` : ''}{file.title}</span>
               <span className="block text-xs text-pink-600 mt-2">{selectedFile?.id === file.id ? 'الملف المفتوح حالياً' : 'افتحي الملف ومذاكرته ←'}</span>
             </button>
           ))}
         </aside>
 
-        <section className="lecture-viewer min-w-0 lg:col-span-8 space-y-4" aria-label="الملف ومذاكرته">
+        <section className="lecture-viewer min-w-0 lg:col-span-8 space-y-4 scroll-mt-24" aria-label="الملف ومذاكرته">
           {selectedFile && <div className="rounded-2xl border border-pink-200 bg-white p-4"><p className="text-xs font-bold text-pink-600 mb-1">بتذاكري دلوقتي ملف:</p><h3 className="text-base font-bold text-slate-800">{selectedFile.title}</h3></div>}
           {selectedFile && <div className="course-tabs flex items-stretch p-1.5 glass-card rounded-2xl border border-pink-200" aria-label="أقسام الملف">
             {tabs.map(([id, label, Icon]) => (
@@ -175,7 +185,8 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
           </div>}
           {(!selectedFile || activeTab === 'file') && <PdfViewer key={selectedFile?.id || 'empty'} lecture={selectedFile} doctorName={course.nameAr} isSplitView={isSplitView} onToggleSplitView={onToggleSplitView} />}
           {selectedFile && activeTab === 'study' && <div key={selectedFile.id} className="space-y-5">
-            <div className="glass-card rounded-2xl p-4 sm:p-6 border border-pink-200"><h4 className="font-bold text-pink-700 flex items-center gap-2 mb-3"><BookOpen className="h-4 w-4" />ملخص الملف</h4>{study?.summary ? <FormattedMessage text={study.summary} /> : <p className="text-sm text-slate-500">لم يُضف ملخص لهذا الملف بعد.</p>}{study?.sourceNote && <p className="text-xs text-slate-400 mt-4 border-t border-pink-100 pt-3">{study.sourceNote}</p>}</div>
+            {study?.studyPlan && <FileStudyPlan study={study} onOpenPdf={() => setActiveTab('file')} onStartExam={type => { setExamQuestionType(type); setIsExamOpen(true); }} />}
+            {study?.sections?.length ? <StudySections study={study} /> : <div className="glass-card rounded-2xl p-4 sm:p-6 border border-pink-200"><h4 className="font-bold text-pink-700 flex items-center gap-2 mb-3"><BookOpen className="h-4 w-4" />ملخص الملف</h4>{study?.summary ? <FormattedMessage text={study.summary} /> : <p className="text-sm text-slate-500">لم يُضف ملخص لهذا الملف بعد.</p>}{study?.sourceNote && <p className="text-xs text-slate-400 mt-4 border-t border-pink-100 pt-3">{study.sourceNote}</p>}</div>}
             <FlashcardsView key={selectedFile.id} flashcards={cards} summaries={study.summaries} onEarnPoints={onEarnPoints} />
           </div>}
           {selectedFile && activeTab === 'exam' && (
@@ -192,7 +203,7 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
                 </p>
               </div>
 
-              {isHanyDoctor ? (
+              {isHanyDoctor || hasEssayExam ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 max-w-4xl mx-auto text-right">
                   {/* Option 1: 100 MCQs */}
                   <div className="p-5 rounded-3xl bg-white border-2 border-pink-100 hover:border-pink-300 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-4">
@@ -201,13 +212,13 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
                         <Award className="w-6 h-6" />
                       </div>
                       <span className="inline-block text-[11px] font-bold text-pink-700 bg-pink-50 px-2.5 py-0.5 rounded-lg border border-pink-100">
-                        100 سؤال اختيار من متعدد
+                        {questions.length} سؤال اختيار من متعدد
                       </span>
                       <h4 className="text-base font-black text-slate-800">
-                        امتحان الـ 100 MCQ الشامل 🏆
+                        امتحان MCQ للمحاضرة 🏆
                       </h4>
                       <p className="text-xs text-slate-500 leading-relaxed">
-                        يغطي كل سلايدات المحاضرة • يتضمن مود التدريب الفوري، مود الامتحان المؤقت، وشريط وصول سريع للـ 100 سؤال.
+                        تدريب على محاور الملف مع التفسير بالعربي والإنجليزي • تدريب فوري أو امتحان مؤقت، وتنقّل بين الأسئلة.
                       </p>
                     </div>
                     <button
@@ -219,7 +230,7 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
                       className="w-full py-3 rounded-2xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-pink-200 transition-all flex items-center justify-center gap-2"
                     >
                       <Award className="w-4 h-4" />
-                      <span>دخول قاعة الـ 100 MCQ 🚀</span>
+                      <span>دخول قاعة MCQ ({questions.length} سؤال) 🚀</span>
                     </button>
                   </div>
 
@@ -235,13 +246,13 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
                         <Camera className="w-6 h-6" />
                       </div>
                       <span className="inline-block text-[11px] font-bold text-purple-700 bg-purple-100/70 px-2.5 py-0.5 rounded-lg border border-purple-200">
-                        30 سؤال مقالي وميكانيزم
+                        {study?.essayQuestions?.length || 0} سؤال مقالي وتطبيقي
                       </span>
                       <h4 className="text-base font-black text-slate-800">
                         امتحان المقالي والورقة والقلم ✍️🔬
                       </h4>
                       <p className="text-xs text-slate-500 leading-relaxed">
-                        صوّري حلك بالورقة والقلم أو اكتبي نصياً • الذكاء الاصطناعي بيصحح الرسوم والميكانيزمات حسب نموذج د. هاني مع ميزان الـ 5 درجات ورسائل طارق 💖.
+                        اكتبي حلك أو صوّريه • قارنيه بنموذج إجابة تدريبي عربي وإنجليزي وميزان 5 درجات، أو استخدمي التصحيح الذكي عند تهيئة الخدمة.
                       </p>
                     </div>
                     <button
@@ -277,7 +288,7 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
         </section>
       </div>
 
-      <DoctorExamModal
+      {isExamOpen && <DoctorExamModal
         isOpen={isExamOpen}
         onClose={() => setIsExamOpen(false)}
         doctor={course}
@@ -285,7 +296,7 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
         initialLectureId={selectedFile?.id || 'all'}
         onEarnPoints={onEarnPoints}
         onAskChatbot={onAskChatbot}
-      />
+      />}
     </div>
   );
 }

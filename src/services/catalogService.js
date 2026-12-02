@@ -2,6 +2,14 @@ import { INITIAL_COURSES } from '../data/coursesData.js';
 
 const RESOURCE_KEYS = ['lectures', 'summaries', 'flashcards', 'questions'];
 const LEGACY_GENERATED_ID = /^(?:sum|fc|q)-6\d{2}-\d+$/;
+const WAGDY_FILE_IDS = new Set(INITIAL_COURSES.find(doctor => doctor.id === 'doc-fandij')?.lectures.map(file => file.driveFileId) || []);
+
+// These IDs belonged to the old, automatically shipped small revision packs.
+// Refresh them from the new packs while preserving manually added material.
+function isReplacedWagdyEntry(entry) {
+  const match = /^study-(.+)-(?:question|card)-\d+$/.exec(entry.id || '');
+  return !!match && WAGDY_FILE_IDS.has(match[1]);
+}
 
 export function getFileStudy(doctor, file) {
   const base = file?.study || {};
@@ -27,6 +35,7 @@ export function mergeDoctorCatalog(saved) {
         if (/www\.w3\.org\/.*\/dummy\.pdf/.test(entry.pdfUrl || entry.url || '')) continue;
         const doctorId = additions.has(group.id) ? group.id : entry.doctorId;
         if (!additions.has(doctorId)) continue;
+        if (doctorId === 'doc-fandij' && ['questions', 'flashcards'].includes(key) && isReplacedWagdyEntry(entry)) continue;
         additions.get(doctorId)[key].push({ ...entry, doctorId });
       }
     }

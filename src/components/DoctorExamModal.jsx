@@ -372,7 +372,7 @@ export default function DoctorExamModal({
                     <p className="text-xs text-slate-500 font-normal leading-relaxed">
                       {allDoctorEssayQuestions.length > 0
                         ? 'تصوير الحل بالورقة والقلم بالكاميرا مع تصحيح ذكي وميزان الـ 5 درجات ورسائل طارق 💖'
-                        : 'قريباً لباقي الدكاترة • متاح حالياً لدكتور هاني إبراهيم'}
+                        : 'لا توجد أسئلة مقالية مضافة لهذا الدكتور حالياً'}
                     </p>
                   </button>
                 </div>
@@ -543,7 +543,7 @@ export default function DoctorExamModal({
                     <span>مود التصحيح الذكي بالورقة والقلم 📸</span>
                   </div>
                   <p className="text-xs text-purple-900/80 leading-relaxed">
-                    تقدري تصوري حلك بالكشكول أو تكتبي نصياً. الذكاء الاصطناعي هيصحح كل خطوة بميزان الـ 5 درجات ورسائل طارق الرقيقة. نموذج الإجابة الرسمي والميكانيزم بيكون <strong>مخفي تماماً</strong> ومش هيظهر غير لما تطلبي بنفسك! 🌸
+                    تقدري تصوري حلك بالكشكول أو تكتبي نصياً. التصحيح الذكي متاح عند تهيئة الخدمة، ونموذج الإجابة التدريبي بميزان 5 درجات بيكون <strong>مخفي تماماً</strong> ومش هيظهر غير لما تطلبي بنفسك! 🌸
                   </p>
                 </div>
               )}
@@ -662,8 +662,8 @@ export default function DoctorExamModal({
                     </span>
                   )}
                   {currentQ.sourceFile && (
-                    <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-600 font-medium border border-slate-200">
-                      📄 {currentQ.sourceFile} {currentQ.page ? `• ص ${currentQ.page}` : ''}
+                    <span className="max-w-full min-w-0 break-words px-3 py-1 rounded-2xl bg-slate-100 text-slate-600 font-medium border border-slate-200">
+                      📄 {currentQ.sourceFile} {currentQ.page ? `• ص ${currentQ.sourcePages || currentQ.page}` : ''}
                     </span>
                   )}
                   {currentQ.lectureTitle && !currentQ.sourceFile && (
@@ -675,7 +675,7 @@ export default function DoctorExamModal({
 
                 {/* Question Text */}
                 <div className="space-y-1">
-                  <h4 className="text-base sm:text-lg font-bold text-slate-800 leading-relaxed font-sans text-right" dir="auto">
+                  <h4 className="text-base sm:text-lg font-bold text-slate-800 leading-relaxed font-sans text-right whitespace-pre-line" dir="auto">
                     {currentQ.question}
                   </h4>
                 </div>

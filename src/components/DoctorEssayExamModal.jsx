@@ -22,9 +22,9 @@ export default function DoctorEssayExamModal({
 }) {
   if (!isOpen) return null;
 
-  const questions = (passedQuestions && passedQuestions.length > 0) 
-    ? passedQuestions 
-    : HANY_STEREO_ESSAY_QUESTIONS;
+  const isHany = doctor?.id === 'doc-hany' || doctor?.nameAr?.includes('هاني');
+  const questions = passedQuestions ?? (isHany ? HANY_STEREO_ESSAY_QUESTIONS : []);
+  if (questions.length === 0) return null;
 
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -170,37 +170,37 @@ export default function DoctorEssayExamModal({
       <div role="dialog" aria-modal="true" aria-label="الامتحان المقالي والرسومات الكيميائية" className="relative w-full max-w-5xl h-[95vh] sm:h-[90vh] bg-white rounded-3xl shadow-2xl flex flex-col border border-pink-200 overflow-hidden">
         
         {/* Header */}
-        <header className="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-pink-600 via-rose-600 to-purple-700 text-white flex items-center justify-between shrink-0 shadow-sm">
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-xl shrink-0">
+        <header className="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-pink-600 via-rose-600 to-purple-700 text-white flex items-center justify-between gap-2 shrink-0 shadow-sm">
+          <div className="flex-1 min-w-0 flex items-center gap-2.5 sm:gap-3">
+            <div className="hidden sm:flex w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-sm items-center justify-center text-xl shrink-0">
               ✍️
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-black tracking-tight">
-                  امتحان الأسئلة المقالية والميكانيزمات 🔬
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm sm:text-lg font-black tracking-tight">
+                  امتحان الأسئلة المقالية والتطبيقات 🔬
                 </h2>
                 <span className="hidden sm:inline-block text-[11px] font-bold bg-white/20 px-2.5 py-0.5 rounded-full">
-                  {title || (doctor ? doctor.nameAr : 'د. هاني إبراهيم')} • {questions.length} سؤال
+                  {title || doctor?.nameAr || 'المحاضرة'} • {questions.length} سؤال
                 </span>
               </div>
-              <p className="text-[11px] sm:text-xs text-pink-100 flex items-center gap-1">
-                <span>تصحيح ذكي بالورقة والقلم ونموذج الإجابة الرسمي</span>
+              <p className="text-[10px] sm:text-xs text-pink-100 flex flex-wrap items-center gap-1">
+                <span>تصحيح ذكي بالورقة والقلم ونموذج إجابة تدريبي</span>
                 <span>• حبيبك طارق 💍</span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setShowReport(!showReport)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+              className={`px-2 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                 showReport ? 'bg-white text-purple-700' : 'bg-white/20 hover:bg-white/30 text-white'
               }`}
             >
               <Award className="w-4 h-4" />
-              <span className="hidden sm:inline">تقرير النتيجة</span> ({gradedQuestionsCount}/{questions.length})
+              <span className="hidden sm:inline">تقرير النتيجة</span><span dir="ltr">({gradedQuestionsCount}/{questions.length})</span>
             </button>
             <button
               type="button"
@@ -355,7 +355,7 @@ export default function DoctorEssayExamModal({
                     {currentQ.question_ar}
                   </h3>
                   {currentQ.question_en && (
-                    <p className="text-xs text-slate-500 font-mono italic">
+                    <p lang="en" dir="ltr" className="text-xs text-slate-500 font-mono italic text-left">
                       {currentQ.question_en}
                     </p>
                   )}
@@ -423,7 +423,7 @@ export default function DoctorEssayExamModal({
                             صوّري حلك بالورقة والقلم أو ارفعي الصورة من جهازك 🌸
                           </p>
                           <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                            الذكاء الاصطناعي بيقرأ الرسوم الفراغية (Fischer, Newman, Wedge-Dash) وخط يدك ويصحح كل خطوة بالتفصيل!
+                            {isHany ? 'صوّري الرسوم الفراغية وخطوات الحل بوضوح، مع اتجاهات الروابط والأولويات.' : 'صوّري خطوات الحل والقوانين والوحدات والتعليل بوضوح، عشان تقدري تراجعيها مع نموذج الإجابة.'}
                           </p>
                         </div>
                         <div className="pt-2 flex items-center justify-center gap-3">
@@ -452,7 +452,7 @@ export default function DoctorEssayExamModal({
                         type="text"
                         value={currentSubmission.text}
                         onChange={(e) => handleTextChange(e.target.value)}
-                        placeholder="مثال: ركزت على تحديد R/S للمركز الثاني..."
+                        placeholder={isHany ? 'مثال: ركزت على تحديد R/S للمركز الثاني...' : 'مثال: استخدمت فرق البلانك والعينة مع توحيد الوحدات...'}
                         className="w-full px-3.5 py-2 text-xs rounded-xl border border-pink-200 focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white"
                       />
                     </div>
@@ -466,7 +466,7 @@ export default function DoctorEssayExamModal({
                       rows={6}
                       value={currentSubmission.text}
                       onChange={(e) => handleTextChange(e.target.value)}
-                      placeholder="اكتبي إجابتك هنا يا دكتورة شيرين بالتفصيل (خطوات الحل، التعليل، القواعد المتبعة مثل CIP وترتيب الأولويات)..."
+                      placeholder="اكتبي إجابتك بالتفصيل: الفكرة، خطوات الحل، المعادلات، الوحدات والتعليل..."
                       className="w-full p-3.5 text-xs sm:text-sm rounded-2xl border border-pink-200 focus:outline-none focus:ring-2 focus:ring-pink-400 bg-white leading-relaxed resize-none"
                     />
                     <p className="text-[10px] text-slate-400 flex items-center gap-1">
@@ -511,7 +511,7 @@ export default function DoctorEssayExamModal({
                   }`}
                 >
                   <Eye className="w-3.5 h-3.5" />
-                  <span>{showModelAnswer ? 'إخفاء نموذج الإجابة ✕' : 'عرض نموذج الإجابة والميكانيزم 🧪'}</span>
+                  <span>{showModelAnswer ? 'إخفاء نموذج الإجابة ✕' : isHany ? 'عرض نموذج الإجابة والميكانيزم 🧪' : 'عرض نموذج الإجابة 🧪'}</span>
                 </button>
               </div>
 
@@ -646,7 +646,7 @@ export default function DoctorEssayExamModal({
                       className="px-3.5 py-1.5 rounded-xl border border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100 text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-xs"
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      <span>عايزة تشوفي نموذج الإجابة والميكانيزم الآن؟ 🧪</span>
+                      <span>عايزة تشوفي نموذج الإجابة الآن؟ 🧪</span>
                     </button>
                   </div>
                 </div>
@@ -658,7 +658,7 @@ export default function DoctorEssayExamModal({
                   <div className="flex items-center justify-between border-b border-purple-100 pb-2">
                     <div className="flex items-center gap-2 text-xs font-bold text-purple-700">
                       <BookOpen className="w-4 h-4" />
-                      <span>نموذج الإجابة الرسمي من محاضرات د. هاني:</span>
+                      <span>نموذج الإجابة التدريبي — {doctor?.nameAr || 'المحاضرة'}:</span>
                     </div>
                     <button
                       type="button"
@@ -669,6 +669,7 @@ export default function DoctorEssayExamModal({
                     </button>
                   </div>
 
+                  {currentQ.ideal_answer?.source_file && <div className="text-xs text-slate-500 space-y-1"><p>المصدر:</p><p dir="ltr" className="break-words text-left">{currentQ.ideal_answer.source_file}</p><p>صفحات PDF: <bdi dir="ltr">{currentQ.ideal_answer.source_pages || currentQ.ideal_answer.source_page}</bdi></p></div>}
                   {/* Key Rubric Points */}
                   <div className="space-y-1.5">
                     <span className="text-[11px] font-bold text-slate-600">المعايير الخمسة المطلوبة للإجابة النموذجية:</span>
@@ -682,7 +683,7 @@ export default function DoctorEssayExamModal({
                   {/* Official Explanation */}
                   <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1.5 leading-relaxed">
                     <span className="font-bold text-slate-800 block">الشرح والتفاصيل:</span>
-                    <p className="whitespace-pre-line font-mono text-[11px]">{currentQ.ideal_answer?.explanation}</p>
+                    {currentQ.ideal_answer?.explanation?.split(/\n\s*\n/).map((paragraph, index) => <p key={index} dir={paragraph.startsWith('English:') ? 'ltr' : 'auto'} className={`whitespace-pre-line text-xs ${paragraph.startsWith('English:') ? 'text-left' : ''}`}>{paragraph}</p>)}
                   </div>
 
                   {/* Render Visual Mechanism/Diagram if available */}
@@ -704,7 +705,7 @@ export default function DoctorEssayExamModal({
                   <button
                     type="button"
                     onClick={() => {
-                      onAskChatbot(`اشرح لي بالتفصيل إجابة سؤال د. هاني: ${currentQ.question_ar}`);
+                      onAskChatbot(`اشرح لي بالتفصيل إجابة سؤال ${doctor?.nameAr || 'المحاضرة'} في موضوع ${currentQ.topic}: ${currentQ.question_ar}`);
                       onClose();
                     }}
                     className="px-2.5 py-1 rounded-lg bg-pink-600 text-white font-bold hover:bg-pink-700 transition-colors"
@@ -738,7 +739,7 @@ export default function DoctorEssayExamModal({
             <span>السؤال السابق</span>
           </button>
 
-          <span className="text-xs font-bold text-slate-500">
+          <span dir="ltr" className="text-xs font-bold text-slate-500">
             {currentIndex + 1} / {questions.length}
           </span>
 
