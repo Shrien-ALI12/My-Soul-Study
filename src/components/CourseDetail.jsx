@@ -1,4 +1,4 @@
-import { trackActivity } from '../services/telegramService.js';
+import { trackActivity } from '../services/auditService.js';
 import React, { useState, useEffect } from 'react';
 import { ArrowRight, FileText, HelpCircle, Sparkles, ExternalLink, BookOpen, Award, Camera, CheckCircle2 } from 'lucide-react';
 import PdfViewer from './PdfViewer.jsx';

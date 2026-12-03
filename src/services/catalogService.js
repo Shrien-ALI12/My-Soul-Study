@@ -1,6 +1,17 @@
 import { INITIAL_COURSES } from '../data/coursesData.js';
 
 const RESOURCE_KEYS = ['lectures', 'summaries', 'flashcards', 'questions'];
+
+// Bundled lessons stay in the app. Only authored additions need database space.
+export function catalogAdditions(courses) {
+  return (courses || []).map(course => {
+    const base = INITIAL_COURSES.find(item => item.id === course.id);
+    return { id: course.id, ...Object.fromEntries(RESOURCE_KEYS.map(key => {
+      const bundledIds = new Set((base?.[key] || []).map(item => item.id));
+      return [key, (course[key] || []).filter(item => !bundledIds.has(item.id))];
+    })) };
+  });
+}
 const LEGACY_GENERATED_ID = /^(?:sum|fc|q)-6\d{2}-\d+$/;
 const WAGDY_FILE_IDS = new Set(INITIAL_COURSES.find(doctor => doctor.id === 'doc-fandij')?.lectures.map(file => file.driveFileId) || []);
 

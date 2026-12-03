@@ -1,102 +1,136 @@
-# Notifications and study messages
+# Shared study data, files, and audit history
 
-Activity for Shery is sent to Telegram only. Tarek study activity and owner login
-remain silent; an explicit test message is the exception. The email section
-remains available for messages
-to Shery, selectable templates and automatic exam reports. Redis and `/api/sessions`
-are removed; existing browser study data is left intact.
+The site uses one shared study workspace for Tarek and Shery. Postgres is the
+source of truth for authored course material, notes, points and the reset time,
+rewards, schedule, chat history, announcements, and email settings/history.
+Bundled study packs remain in the application; only authored additions are stored
+for the course catalog. Theme, welcome-message state, credentials, and pending
+offline changes remain device settings. Gemini keys are never imported into study
+documents or audit records.
 
-## Server setup
+Audio, images, PDFs, Word and PowerPoint files are uploaded to the private Neon
+`study-media` bucket. Database rows contain file keys/metadata, not base64 binary
+data. Uploads are limited to 25 MiB per file. Browsers receive short-lived upload
+URLs; the server verifies the uploaded size and type before publishing a file.
+Playback and downloads require a signed site session and use expiring read URLs.
 
-Set these variables on Vercel, for each deployment environment used:
+## Provisioned environment
 
-- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
-- `STUDY_ADMIN_PIN`: the private administrator login code
-- `STUDY_SESSION_SECRET`: optional stable cookie signing secret. Without it, an
-  available server bot token or Resend API key signs sessions. A short admin PIN
-  is never used as a signing secret.
-- `STUDY_TAREK_CODE`, `STUDY_SHERY_CODE`: optional private gate codes. Replace the
-  old nickname defaults for an actually private deployment.
-- `RESEND_API_KEY`, `RESEND_FROM_EMAIL`: email API key and a sender address on a
-  domain verified in Resend.
-- `STUDY_EMAIL_TO`: Shery's destination address; defaults to the original address.
-- `STUDY_EMAIL_CC`: optional copy recipient.
+- Neon project: `shery-study-hub` (`long-glade-07024077`), Frankfurt.
+- Production branch: `production` (`br-super-dream-bhvis554`).
+- Database: `shery`; private bucket: `study-media`.
+- Separate verification branch: `codex/verify-shared-data`
+  (`br-delicate-lab-bhyfyrf4`). It contains synthetic test data, not imported user data.
 
-Do not prefix secrets with `VITE_`. `.env.local` is ignored by Git and is used by
-`npm run dev` for local API routes. It is **not** uploaded as Vercel configuration.
-`.env.example` contains variable names only. Rotate the old Telegram token in
-BotFather: it previously existed in client code and Git history. Update the server
-variable afterwards. No token is returned by either API or embedded in client JS.
+Credentials are in the ignored `.env.local`. The newly issued storage credential
+is shown there once under `STUDY_STORAGE_ACCESS_KEY_ID`,
+`STUDY_STORAGE_SECRET_ACCESS_KEY`, and `STUDY_STORAGE_API_TOKEN`; store that file
+securely. The API token is a backup credential and is not needed by the app.
+Do not commit or send that file. No paid plan was enabled.
 
-Email sending now fails explicitly when configuration is missing or the provider
-rejects delivery. A provider accepting a message does not guarantee inbox placement.
+## Deploy the website
 
-The nickname study gate does not depend on Telegram delivery succeeding. The
-current server retains a legacy provider fallback, overridden by deployment
-environment variables. Session signatures use a high-entropy server secret or
-provider credential, never a public shared string. When the API is unavailable, built-in nicknames can open the local bundled study UI;
-this is a convenience gate, not a private-content authentication boundary. It never
-grants administrator or server API access. Explicit invalid-code responses are
-still rejected. Administration always requires server verification and its PIN.
+The database and bucket are provisioned independently of the website deployment.
+Add these server-only environment variables to the existing Vercel project for
+the environments that will run this code, using the production values in
+`.env.local`:
 
-## Captured activity
+```
+DATABASE_URL
+STUDY_SESSION_SECRET
+STUDY_ADMIN_PIN
+STUDY_TAREK_CODE
+STUDY_SHERY_CODE
+STUDY_STORAGE_ENDPOINT
+STUDY_STORAGE_REGION
+STUDY_STORAGE_ACCESS_KEY_ID
+STUDY_STORAGE_SECRET_ACCESS_KEY
+STUDY_MEDIA_BUCKET
+```
 
-Login/device/server IP and approximate Vercel location headers; session start,
-pause/resume and end; visible and elapsed duration; doctor/file views and links;
-button/link clicks, selections, debounced scrolling, audio playback; submitted chat
-questions with mode/context and full text replies; exam answers and results; essay
-text and evaluation; notes, study additions, points and rewards; email send events.
+`DATABASE_URL` uses the pooled endpoint. `DATABASE_URL_UNPOOLED` is only required
+when applying migrations, not for the deployed API. Keep the existing Gmail or
+Resend configuration if email sending is used. Remove the old Telegram variables
+after rollout; the new app makes no Telegram calls. Until they are removed, the
+server can use an existing bot token only to verify older session signatures.
+Set the two optional study codes to retain custom gate codes; without them the
+current built-in nicknames continue to work. No `VITE_` prefix belongs on a secret.
 
-Passwords and API keys are excluded. Draft text is not recorded while typing.
-Uploaded files/images/audio are represented by names, sizes or links when available;
-the activity channel is **not a backup of their binary contents**. All event details
-are included in plain-text messages, including full chat replies,
-file/button names and session durations. Chemical symbols and user text are not
-interpreted as Telegram HTML. Large text reports are sent as JSON documents or
-numbered fragments without text truncation.
+Deploy this code after adding the environment variables. A static-only
+`vite preview` deployment cannot provide these API routes; use Vercel Functions
+or `npm run dev` for local work. The database schema has already been applied to
+both configured branches. Future changes are versioned in `migrations/`:
 
-## Delivery guarantees and limits
+```
+npm run db:migrate
+```
 
-Events start dispatching automatically after about 200 ms (critical events immediately),
-with closely spaced actions grouped and a short pacing interval. A 12-second timer
-checks for pending retries. Events are stored in a browser outbox until the
-server confirms Telegram acceptance with a message ID. Failed requests retain events
-for retry. Server-side duplicate requests await the original provider response;
-failed receipts are removed rather than silently acknowledged on the next retry.
+Migrations use a direct connection, run in one transaction, record their version,
+and are safe to re-run.
 
-The gate generates one login event ID. Authorization attempts immediate delivery
-and returns an explicit delivery result. If it fails or the request times out,
-the browser retains that same login ID in its outbox and retries. A confirmed
-server login is not queued again. Each page load also records `session_start`,
-including returning visitors who already unlocked the nickname gate. Background
-and restored pages record pause/resume events.
+## Move existing phone data
 
-Admin elevation preserves the study visitor's role. Shery's pending events are
-retained while Tarek uses the browser, and wait until Shery is signed in again.
-Anonymous or expired-cookie requests are rejected, not assumed to be Shery;
-the browser keeps the events and requests renewed authorization. Offline study
-entry is explicitly marked unauthenticated and probes for API recovery.
-The activity panel distinguishes queued, failed and confirmed batches; it shows
-records for the current browser. Cross-device history is available in Telegram.
+After deploying, open the updated site in the **same browser and origin** that
+holds the old data. A different browser, domain, or private tab cannot access it.
+The site imports notes, progress, rewards, schedule, and chat after login. Open
+the admin dashboard on the owner's phone to import authored course additions,
+announcements, email settings/history and voice recordings. The recordings tab
+shows migration progress and retryable errors. Keep the original recordings
+until they are visible and playable from Shery's device.
 
-`pagehide` uses a small keepalive request, but browsers cannot guarantee execution
-when a phone force-closes a tab or loses power. Unconfirmed events are retried when
-the browser reopens. Offline delivery requires that same browser's storage to
-remain available. Cookie expiry brings the login gate back.
+Original legacy localStorage entries remain as a backup. Import receipts prevent
+repeating a successful import. Imports add missing records without replacing
+newer server data; deletion tombstones prevent a stale phone from restoring a
+deleted note or recording. Empty default data does not replace populated server
+data. Legacy entries containing a lost `blob:` URL or no audio file cannot be
+recovered from that URL: select the original recording from the phone again.
 
-Duplicate event IDs are suppressed within the current server instance for 30
-minutes. Without a persistent external store, duplicate suppression cannot be
-guaranteed across cold starts or multiple server instances. This is intentionally
-an at-least-once outbox, not an exactly-once audit database. Rate limits also apply
-per instance; a public/high-traffic deployment needs a shared edge rate limit.
+The browser caches current data and pending edits. Version checks reject stale
+writes; record-level merging preserves unrelated concurrent edits. Changes that
+cannot be saved stay pending with a retry action. Administrator success messages
+wait for server confirmation. Refreshing or returning to the page reloads shared
+data; the recordings list also refreshes whenever its dialog opens.
+
+## Audit history
+
+Open **لوحة التحكم → سجل النشاط والتغييرات**. The admin-only view lists records
+from all devices, with actor, server receipt time, client event time, session,
+source, device context and details. Filter by actor/type/date, search, paginate,
+or download the currently displayed rows as JSON.
+
+Server changes and their audit record commit in the same database transaction.
+Change records also identify the edited fields and records. Client interactions
+use a persistent outbox and leave it only after a committed
+database acknowledgment. A unique `(actor_role,event_id)` key deduplicates retries
+across processes and cold starts. The actor comes from the signed HttpOnly cookie;
+clients cannot claim a different role or a server source. Client-reported actions
+are distinguished from confirmed server mutations. Records cannot be updated or
+deleted through the app; a database trigger rejects row updates and deletes.
+This is an application audit trail, not a third-party tamper-proof archive.
+
+Passwords, PINs, cookies, provider credentials, inline binary data and URL query
+secrets are redacted on the server. Rate limits and payload caps limit ingestion.
+Events from both Tarek and Shery can be audited, and no messages are sent to
+Telegram. Existing Telegram messages remain in Telegram; the site imports only
+history/outbox entries available in each browser, not Telegram's remote history.
+Email remains a separate explicit feature, with accepted sends recorded in the
+audit trail as well.
 
 ## Verification
 
-`node scripts/verify-notifications.mjs` mocks **all** outgoing Telegram/email
-requests. It checks authentication, origin checks, credential isolation, duplicate
-retries, long reports, error handling, redaction and the persistent browser queue.
-The login browser regression mocks provider requests and checks failed-provider
-recovery, offline entry, blocked browser storage and returning visits. The browser
-notification regression also intercepts local notification APIs.
-Do not run the older general browser scripts against a configured live server
-without intercepting `/api/telegram` and `/api/send-email` first.
+Use the isolated branch in ignored `.env.test.local`, never production:
+
+```
+node scripts/migrate-database.mjs --test
+npm run test:shared
+npm run dev -- --mode test --port 4176 --host 127.0.0.1
+node scripts/verify-shared-browser.cjs
+```
+
+The API suite checks authorization, origin checks, durable deduplication,
+redaction, immutable records, pagination, migration receipts, deleted-record
+protection, concurrent writes, real private uploads/downloads, and offline audit
+recovery. The browser suite uses isolated Chrome contexts, simulates a failed
+publication, imports a phone recording, checks second-device playback and notes,
+and inspects the audit screen at a 390px mobile viewport. All fixtures stay on
+the verification branch. Tests never send Telegram or email messages.

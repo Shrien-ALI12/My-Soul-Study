@@ -1,73 +1,44 @@
-import { trackActivity } from '../services/telegramService.js';
-import React, { useState, useRef } from 'react';
+import { trackActivity } from '../services/auditService.js';
+import React, { useState, useRef, useEffect } from 'react';
 import { X, Mic, Play, Pause, Heart, Sparkles, Volume2, RotateCcw, Clock } from 'lucide-react';
 
 export default function VoiceNotesModal({ isOpen, onClose, voiceNotes = [] }) {
   const [playingId, setPlayingId] = useState(null);
   const [progress, setProgress] = useState(0);
+  const [error, setError] = useState('');
   const audioRef = useRef(null);
+
+  useEffect(() => {
+    if (isOpen) window.dispatchEvent(new Event('shery:voices-refresh'));
+    else { audioRef.current?.pause(); setPlayingId(null); setProgress(0); setError(''); }
+    return () => { audioRef.current?.pause(); };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const handlePlayPause = (note) => {
-    trackActivity('action', { action: playingId === note.id ? 'voice_note_paused' : 'voice_note_played', noteId: note.id, title: note.title, duration: note.durationSeconds });
+  const handlePlayPause = async note => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    setError('');
     if (playingId === note.id) {
-      if (audioRef.current) {
-        audioRef.current.pause();
-      }
-      setPlayingId(null);
-    } else {
-      setPlayingId(note.id);
-      setProgress(0);
-
-      if (note.audioUrl && audioRef.current) {
-        audioRef.current.src = note.audioUrl;
-        audioRef.current.play().catch((err) => {
-          console.warn("Audio play failed, falling back to gentle chime:", err);
-          simulateAudioPlayback(note.durationSeconds || 15);
-        });
-      } else {
-        simulateAudioPlayback(note.durationSeconds || 15);
-      }
+      audio.pause(); setPlayingId(null); return;
     }
-  };
-
-  // Simulated audio playback for seeded voice notes without external file
-  const simulateAudioPlayback = (duration) => {
-    // Play a gentle soothing synth chime using Web Audio API
+    if (!note.audioUrl) { setError('ملف التسجيل مش متاح حالياً.'); return; }
+    if (audio.dataset.noteId !== note.id) {
+      audio.pause(); audio.src = note.audioUrl; audio.dataset.noteId = note.id; setProgress(0);
+    }
     try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(440, ctx.currentTime); // A4
-      osc.frequency.exponentialRampToValueAtTime(523.25, ctx.currentTime + 0.5); // C5
-      gain.gain.setValueAtTime(0.1, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.2);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 1.2);
-    } catch (e) {
-      console.log(e);
-    }
-
-    let current = 0;
-    const interval = setInterval(() => {
-      current += 1;
-      setProgress((current / duration) * 100);
-      if (current >= duration) {
-        clearInterval(interval);
-        setPlayingId(null);
-        setProgress(0);
-      }
-    }, 1000);
+      await audio.play(); setPlayingId(note.id);
+      trackActivity('action', { action: 'voice_note_played', noteId: note.id, title: note.title });
+    } catch { setPlayingId(null); setError('تعذر تشغيل الفويس. راجعي الاتصال وحاولي مرة تانية.'); }
   };
 
   return (
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fadeIn">
       {/* Hidden audio element */}
-      <audio ref={audioRef} onEnded={() => { setPlayingId(null); setProgress(0); }} />
+      <audio ref={audioRef} onEnded={() => { setPlayingId(null); setProgress(0); }}
+        onTimeUpdate={() => { const audio = audioRef.current; if (audio?.duration) setProgress(audio.currentTime / audio.duration * 100); }}
+        onError={() => { setPlayingId(null); setError('تعذر تحميل التسجيل. افتحي القسم تاني أو راجعي الاتصال.'); }} />
 
       <div role="dialog" aria-modal="true" aria-label="رسائل طارق الصوتية" className="modal-panel glass-card bg-white/95 rounded-3xl max-w-lg w-full p-6 sm:p-8 border-2 border-pink-300 shadow-2xl relative max-h-[90vh] overflow-y-auto">
         
@@ -96,6 +67,7 @@ export default function VoiceNotesModal({ isOpen, onClose, voiceNotes = [] }) {
           </p>
         </div>
 
+        {error && <p role="alert" className="mb-4 p-3 rounded-xl bg-rose-50 text-rose-800 text-sm">{error}</p>}
         {/* Voice Notes List */}
         <div className="space-y-4">
           {voiceNotes.length === 0 ? (
@@ -127,7 +99,7 @@ export default function VoiceNotesModal({ isOpen, onClose, voiceNotes = [] }) {
                         </span>
                         <span className="text-[11px] text-slate-400 flex items-center gap-1">
                           <Clock className="w-3 h-3" />
-                          {note.durationText || '0:30'}
+                          {note.durationText || 'رسالة صوتية'}
                         </span>
                       </div>
                       <h4 className="text-sm sm:text-base font-bold text-slate-800">

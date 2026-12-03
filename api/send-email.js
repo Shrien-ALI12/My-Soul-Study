@@ -1,5 +1,8 @@
 import nodemailer from 'nodemailer';
-import { getRequestVisitor, isAllowedOrigin } from './telegram.js';
+import { getRequestVisitor, isAllowedOrigin } from '../server/auth.js';
+import { createHash } from 'node:crypto';
+import { getPool } from '../server/database.js';
+import { appendAudit } from '../server/audit.js';
 
 const emailLimits = new Map();
 
@@ -9,6 +12,12 @@ export default async function handler(req, res) {
 
   const visitor = getRequestVisitor(req);
   if (!visitor) return res.status(401).json({ error: 'سجل الدخول أولاً.' });
+  const recordDelivery = async (provider, messageId) => {
+    try {
+      await appendAudit(getPool(), req, visitor, { id: 'email-' + createHash('sha256').update(provider + ':' + messageId).digest('hex'), type: 'email', action: 'email_sent', details: { provider, subject: req.body?.subject, messageId } });
+      return true;
+    } catch { return false; } // Delivery already happened; never invite a duplicate send.
+  };
 
   // Option 1 (Primary): Gmail SMTP via Google App Password
   const gmailUser = process.env.GMAIL_USER?.trim();
@@ -106,6 +115,7 @@ export default async function handler(req, res) {
 
       return res.status(200).json({
         success: true,
+        auditStored: await recordDelivery('gmail', info.messageId),
         provider: 'gmail',
         messageId: info.messageId,
         senderEmail: gmailUser,
@@ -147,6 +157,7 @@ export default async function handler(req, res) {
     }
     return res.status(200).json({
       success: true,
+      auditStored: await recordDelivery('resend', data.id),
       provider: 'resend',
       messageId: data.id,
       senderEmail: resendFrom,

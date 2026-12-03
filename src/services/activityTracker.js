@@ -1,4 +1,4 @@
-import { trackActivity, notifyChatbotQuestion, notifySessionEnded, flushTelegramQueue } from './telegramService.js';
+import { trackActivity, notifyChatbotQuestion, notifySessionEnded, flushAuditQueue } from './auditService.js';
 const SESSIONS_KEY = 'shery_study_sessions_log';
 const CHATBOT_LOG_KEY = 'shery_study_chat_log';
 const VISITOR_KEY = 'shery_current_visitor';
@@ -39,13 +39,13 @@ export function initSessionTracker() {
   const accountVisible = () => { if(current.visibleSince !== null) { current.activeMs += Date.now() - current.visibleSince;current.visibleSince = null; } };
   const visibility = () => {
     if(current.ended)return;
-    if(document.visibilityState === 'hidden') { accountVisible();trackActivity('session_pause', { sessionId: id, activeMs: current.activeMs });updateCurrentSessionCloseTime(true);void flushTelegramQueue({ keepalive: true }); }
-    else { current.visibleSince = Date.now();trackActivity('session_resume', { sessionId: id });updateCurrentSessionCloseTime();void flushTelegramQueue(); }
+    if(document.visibilityState === 'hidden') { accountVisible();trackActivity('session_pause', { sessionId: id, activeMs: current.activeMs });updateCurrentSessionCloseTime(true);void flushAuditQueue({ keepalive: true }); }
+    else { current.visibleSince = Date.now();trackActivity('session_resume', { sessionId: id });updateCurrentSessionCloseTime();void flushAuditQueue(); }
   };
   const pagehide = () => {
     if(current.ended)return;current.ended = true;accountVisible();updateCurrentSessionCloseTime(true);
     notifySessionEnded({ sessionId: id, started: date(now), ended: date(Date.now()), elapsed: duration(Date.now()-now), visible: duration(current.activeMs) });
-    void flushTelegramQueue({ keepalive: true });
+    void flushAuditQueue({ keepalive: true });
   };
   const pageshow = event => { if(event.persisted) { current.ended = false;current.visibleSince=Date.now();trackActivity('session_resume', { sessionId: id, restored: true }); } };
   const action = event => {
@@ -66,14 +66,14 @@ export function initSessionTracker() {
   let scrollTimer;
   const scroll = event => { clearTimeout(scrollTimer);scrollTimer = setTimeout(() => { const element = event.target === document ? document.documentElement : event.target;trackActivity('action', { action: 'scroll', top: Math.round(element.scrollTop || 0), height: element.scrollHeight || 0 }); }, 1500); };
   const media = event => trackActivity('action', { action: 'media_' + event.type, position: event.target.currentTime, source: /^https?:/.test(event.target.currentSrc || '') ? event.target.currentSrc.split('?')[0] : 'ملف صوتي محلي' });
-  const heartbeat = setInterval(() => { if(!current.ended && document.visibilityState === 'visible')updateCurrentSessionCloseTime();void flushTelegramQueue(); }, 12000);
-  const online = () => { void flushTelegramQueue({ force: true }); };
+  const heartbeat = setInterval(() => { if(!current.ended && document.visibilityState === 'visible')updateCurrentSessionCloseTime();void flushAuditQueue(); }, 12000);
+  const online = () => { void flushAuditQueue({ force: true }); };
   document.addEventListener('visibilitychange', visibility);
   document.addEventListener('click', action, true);
   document.addEventListener('change', change, true);document.addEventListener('scroll', scroll, true);
   for(const name of ['play','pause','ended'])document.addEventListener(name, media, true);
   window.addEventListener('pagehide', pagehide);window.addEventListener('pageshow', pageshow);window.addEventListener('online', online);
-  void flushTelegramQueue();
+  void flushAuditQueue();
   return () => {
     clearInterval(heartbeat);clearTimeout(scrollTimer);document.removeEventListener('change', change, true);document.removeEventListener('scroll', scroll, true);
     for(const name of ['play','pause','ended'])document.removeEventListener(name, media, true);

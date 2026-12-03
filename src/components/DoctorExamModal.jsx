@@ -9,7 +9,7 @@ import {
 import { getFileStudy } from '../services/catalogService.js';
 import { HANY_STEREO_ESSAY_QUESTIONS } from '../data/hanyStereoEssayQuestions.js';
 import { sendAutomaticExamReport } from '../services/emailService.js';
-import { notifyExamCompleted, trackActivity } from '../services/telegramService.js';
+import { notifyExamCompleted, trackActivity } from '../services/auditService.js';
 import FormattedMessage from './FormattedMessage.jsx';
 import DoctorEssayExamModal from './DoctorEssayExamModal.jsx';
 

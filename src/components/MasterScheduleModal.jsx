@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useCloudState } from '../services/cloudStore.js';
 import { createPortal } from 'react-dom';
 import { X, Calendar, Clock, Plus, Trash2, Edit3, Check, MapPin, Sparkles, BookOpen, AlertCircle, Printer, LayoutGrid, ListFilter } from 'lucide-react';
 import { reconcileScheduleDoctors } from '../services/catalogService.js';
@@ -29,7 +30,7 @@ const INITIAL_SCHEDULE = {
 
 export default function MasterScheduleModal({ isOpen, onClose, courses = [] }) {
   const [activeTab, setActiveTab] = useState('table'); // 'table' | 'list' | 'exams'
-  const [scheduleData, setScheduleData] = useState(() => {
+  const [scheduleData, setScheduleData] = useCloudState('schedule', () => {
     try {
       for (const key of ['shery_study_schedule_v2', 'shery_study_schedule_v1']) {
         const saved = localStorage.getItem(key);
@@ -48,7 +49,7 @@ export default function MasterScheduleModal({ isOpen, onClose, courses = [] }) {
     } catch {
       return reconcileScheduleDoctors(INITIAL_SCHEDULE);
     }
-  });
+  }, { legacyKeys: ['shery_study_schedule_v2', 'shery_study_schedule_v1'], restore: reconcileScheduleDoctors });
 
   // Modal / Form state for Add/Edit
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -75,7 +76,6 @@ export default function MasterScheduleModal({ isOpen, onClose, courses = [] }) {
   const saveToStorage = (newData) => {
     const reconciled = reconcileScheduleDoctors(newData);
     setScheduleData(reconciled);
-    localStorage.setItem('shery_study_schedule_v2', JSON.stringify(reconciled));
   };
 
   const handleOpenAddForSlot = (day, slotId) => {

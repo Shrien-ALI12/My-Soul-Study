@@ -10,6 +10,9 @@ import AdminDashboard from './components/AdminDashboard.jsx';
 import ChatbotDrawer from './components/ChatbotDrawer.jsx';
 import NotebookModal from './components/NotebookModal.jsx';
 import VoiceNotesModal from './components/VoiceNotesModal.jsx';
+import CloudSyncStatus from './components/CloudSyncStatus.jsx';
+import { useCloudState, startCloudSync, ensureCloudSaved } from './services/cloudStore.js';
+import { useVoiceNotes, uploadVoiceNote, deleteVoiceNote } from './services/voiceNotesService.js';
 import FocusTimerModal from './components/FocusTimerModal.jsx';
 import WelcomeLetterModal from './components/WelcomeLetterModal.jsx';
 import GrowthTreeWidget from './components/GrowthTreeWidget.jsx';
@@ -21,11 +24,11 @@ import HeroBanner from './components/HeroBanner.jsx';
 import { INITIAL_COURSES } from './data/coursesData.js';
 import { INITIAL_REWARDS } from './data/rewardsData.js';
 import { LOVE_MESSAGES } from './data/loveMessagesData.js';
-import { mergeDoctorCatalog } from './services/catalogService.js';
-import { trackActivity } from './services/telegramService.js';
+import { mergeDoctorCatalog, catalogAdditions } from './services/catalogService.js';
+import { trackActivity, getAuditServerStatus, migrateLocalActivity } from './services/auditService.js';
 import { initSessionTracker } from './services/activityTracker.js';
 import { getPreferredTheme, applyTheme } from './services/themeService.js';
-import { fetchPlatformAnnouncement, isAnnouncementSeen, markAnnouncementAsSeen } from './services/announcementService.js';
+import { isAnnouncementSeen, markAnnouncementAsSeen } from './services/announcementService.js';
 
 const STORAGE_KEY_COURSES = "shery_study_doctors_v2";
 const LEGACY_STORAGE_KEY_COURSES = "shery_study_doctors_v1";
@@ -34,7 +37,6 @@ const STORAGE_KEY_POINTS_RESET = "shery_study_points_last_reset_v2";
 const LEGACY_STORAGE_KEY_POINTS = "shery_study_points_v1";
 const STORAGE_KEY_REWARDS = "shery_study_rewards_v1";
 const STORAGE_KEY_NOTES = "shery_study_notes_v1";
-const STORAGE_KEY_VOICE_NOTES = "shery_study_voice_notes_v1";
 
 const POINTS_RESET_INTERVAL_MS = 8 * 60 * 60 * 1000; // 8 hours in milliseconds
 
@@ -51,7 +53,6 @@ function formatTimeRemaining(ms) {
 
 function getInitialPoints() {
   try {
-    localStorage.removeItem(LEGACY_STORAGE_KEY_POINTS);
     const now = Date.now();
     const lastResetStr = localStorage.getItem(STORAGE_KEY_POINTS_RESET);
     const lastReset = lastResetStr ? Number(lastResetStr) : null;
@@ -70,20 +71,25 @@ function getInitialPoints() {
 }
 
 const INITIAL_NOTES = [];
-const INITIAL_VOICE_NOTES = [];
 
 export default function App() {
   // Load state from localStorage or initial seed
-  const [courses, setCourses] = useState(() => {
+  const [courses, setCourses] = useCloudState('courses', () => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_COURSES) || localStorage.getItem(LEGACY_STORAGE_KEY_COURSES);
       return mergeDoctorCatalog(saved ? JSON.parse(saved) : null);
     } catch {
       return INITIAL_COURSES;
     }
-  });
+  }, { legacyKeys: [STORAGE_KEY_COURSES, LEGACY_STORAGE_KEY_COURSES], adminOnly: true, serialize: catalogAdditions, restore: mergeDoctorCatalog });
 
-  const [points, setPoints] = useState(() => getInitialPoints());
+  const [progressData, setProgressData, progressSync] = useCloudState('progress', () => {
+    const points = getInitialPoints();
+    try { return { points, resetAt: Number(localStorage.getItem(STORAGE_KEY_POINTS_RESET)) || Date.now() }; }
+    catch { return { points, resetAt: Date.now() }; }
+  }, { legacyKeys: [STORAGE_KEY_POINTS] });
+  const points = progressData.points;
+  const setPoints = update => setProgressData(previous => ({ ...previous, points: typeof update === 'function' ? update(previous.points) : update }));
 
   const [timeUntilReset, setTimeUntilReset] = useState(() => {
     try {
@@ -96,16 +102,16 @@ export default function App() {
     }
   });
 
-  const [rewards, setRewards] = useState(() => {
+  const [rewards, setRewards] = useCloudState('rewards', () => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_REWARDS);
       return saved ? JSON.parse(saved) : INITIAL_REWARDS;
     } catch {
       return INITIAL_REWARDS;
     }
-  });
+  }, { legacyKeys: [STORAGE_KEY_REWARDS] });
 
-  const [notes, setNotes] = useState(() => {
+  const [notes, setNotes] = useCloudState('notes', () => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_NOTES);
       if (saved) {
@@ -118,22 +124,9 @@ export default function App() {
     } catch {
       return INITIAL_NOTES;
     }
-  });
+  }, { legacyKeys: [STORAGE_KEY_NOTES] });
 
-  const [voiceNotes, setVoiceNotes] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_VOICE_NOTES);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          return parsed.filter(v => v?.id !== 'vn-1' && v?.id !== 'vn-2');
-        }
-      }
-      return INITIAL_VOICE_NOTES;
-    } catch {
-      return INITIAL_VOICE_NOTES;
-    }
-  });
+  const { notes: voiceNotes } = useVoiceNotes();
 
   // Navigation & Modals state
   const [selectedCourse, setSelectedCourse] = useState(null);
@@ -150,7 +143,9 @@ export default function App() {
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isContactOpen, setIsContactOpen] = useState(false);
-  const [announcement, setAnnouncement] = useState(null);
+  const [announcement] = useCloudState('announcement', () => {
+    try { return JSON.parse(localStorage.getItem('shery_cached_announcement_v1') || 'null'); } catch { return null; }
+  }, { legacyKeys: ['shery_cached_announcement_v1'], adminOnly: true });
   const [isAnnouncementOpen, setIsAnnouncementOpen] = useState(false);
   const [isGateOpen, setIsGateOpen] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -177,19 +172,10 @@ export default function App() {
   // Check for smart platform announcement when gate is unlocked
   useEffect(() => {
     if (isGateOpen) return;
-    let active = true;
-    fetchPlatformAnnouncement().then((ann) => {
-      if (active && ann && ann.headline && ann.message) {
-        setAnnouncement(ann);
-        if (!isAnnouncementSeen(ann.id)) {
-          setTimeout(() => {
-            if (active) setIsAnnouncementOpen(true);
-          }, 800);
-        }
-      }
-    });
-    return () => { active = false; };
-  }, [isGateOpen]);
+    if (!announcement?.id || !announcement.headline || !announcement.message || isAnnouncementSeen(announcement.id)) return;
+    const timer = setTimeout(() => setIsAnnouncementOpen(true), 800);
+    return () => clearTimeout(timer);
+  }, [isGateOpen, announcement?.id]);
 
   // Keep touch scrolling inside the active dialog or floating conversation.
   const hasOverlay = isGateOpen || isAnnouncementOpen || isHugOpen || isEntertainmentOpen || isRewardsOpen ||
@@ -231,6 +217,24 @@ export default function App() {
     return () => window.removeEventListener('shery:auth-required', requireLogin);
   }, []);
 
+  useEffect(() => {
+    const ready = event => { void startCloudSync(event.detail); migrateLocalActivity(); };
+    const resume = async () => {
+      if (isGateOpen) return;
+      try {
+        const status = await getAuditServerStatus();
+        if (status.sessionAuthenticated) { await startCloudSync(status.visitor); migrateLocalActivity(); }
+        else window.dispatchEvent(new Event('shery:auth-required'));
+      } catch { /* Cached study material stays available; pending writes stay local. */ }
+    };
+    const online = () => { void resume(); };
+    window.addEventListener('shery:session-ready', ready);
+    window.addEventListener('online', online);
+    window.addEventListener('focus', online);
+    void resume();
+    return () => { window.removeEventListener('shery:session-ready', ready); window.removeEventListener('online', online); window.removeEventListener('focus', online); };
+  }, [isGateOpen]);
+
   // Start activity tracking only after a visitor has entered the study area.
   useEffect(() => {
     if (isGateOpen) return;
@@ -238,61 +242,17 @@ export default function App() {
     return () => cleanup?.();
   }, [isGateOpen]);
 
-  // Sync state to localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_COURSES, JSON.stringify(courses));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [courses]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_POINTS, points.toString());
-    } catch (e) {
-      console.error(e);
-    }
-  }, [points]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_REWARDS, JSON.stringify(rewards));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [rewards]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(notes));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [notes]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_VOICE_NOTES, JSON.stringify(voiceNotes));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [voiceNotes]);
-
   // Automatic 8-hour points reset and countdown updater
   useEffect(() => {
     const updatePointsCycle = () => {
       try {
         const now = Date.now();
-        const lastResetStr = localStorage.getItem(STORAGE_KEY_POINTS_RESET);
-        const lastReset = lastResetStr ? Number(lastResetStr) : now;
+        const lastReset = progressData.resetAt || now;
         const elapsed = now - lastReset;
 
-        if (elapsed >= POINTS_RESET_INTERVAL_MS) {
+        if (elapsed >= POINTS_RESET_INTERVAL_MS && progressSync.hydrated) {
           // 8 hours cycle completed! Reset points to 0
-          setPoints(0);
-          localStorage.setItem(STORAGE_KEY_POINTS, '0');
-          localStorage.setItem(STORAGE_KEY_POINTS_RESET, now.toString());
+          setProgressData({ points: 0, resetAt: now });
           setTimeUntilReset(formatTimeRemaining(POINTS_RESET_INTERVAL_MS));
         } else {
           const remaining = POINTS_RESET_INTERVAL_MS - elapsed;
@@ -317,7 +277,7 @@ export default function App() {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, []);
+  }, [progressData.resetAt, progressSync.hydrated]);
 
   // Points handlers
   const handleEarnPoints = (amount) => {
@@ -328,9 +288,7 @@ export default function App() {
   const handleManualResetPoints = () => {
     trackActivity("points", { action: "reset" });
     const now = Date.now();
-    setPoints(0);
-    localStorage.setItem(STORAGE_KEY_POINTS, '0');
-    localStorage.setItem(STORAGE_KEY_POINTS_RESET, now.toString());
+    setProgressData({ points: 0, resetAt: now });
     setTimeUntilReset(formatTimeRemaining(POINTS_RESET_INTERVAL_MS));
   };
 
@@ -353,16 +311,9 @@ export default function App() {
     setNotes((prev) => prev.filter((n) => n.id !== noteId));
   };
 
-  // Voice Notes handlers
-  const handleAddVoiceNote = (newVn) => {
-    trackActivity("note", { action: "voice_note_added", note: newVn });
-    setVoiceNotes((prev) => [newVn, ...prev]);
-  };
-
-  const handleDeleteVoiceNote = (vnId) => {
-    trackActivity("note", { action: "voice_note_deleted", noteId: vnId, title: voiceNotes.find(note => note.id === vnId)?.title });
-    setVoiceNotes((prev) => prev.filter((v) => v.id !== vnId));
-  };
+  // Server confirmation is required before a recording is published.
+  const handleAddVoiceNote = newNote => uploadVoiceNote(newNote, newNote.file, newNote.onProgress);
+  const handleDeleteVoiceNote = id => deleteVoiceNote(id);
 
   // Chatbot helpers
   const handleAskChatbot = (promptText) => {
@@ -394,6 +345,7 @@ export default function App() {
         return c;
       })
     );
+    return ensureCloudSaved('courses');
   };
 
   const handleAddQuestions = (courseId, newQuestions) => {
@@ -411,6 +363,7 @@ export default function App() {
         return c;
       })
     );
+    return ensureCloudSaved('courses');
   };
 
   const handleAddSummary = (courseId, summary) => {
@@ -428,6 +381,7 @@ export default function App() {
         return c;
       })
     );
+    return ensureCloudSaved('courses');
   };
 
   const handleAddFlashcard = (courseId, flashcard) => {
@@ -445,12 +399,14 @@ export default function App() {
         return c;
       })
     );
+    return ensureCloudSaved('courses');
   };
 
   return (
     <div className="app-shell min-h-screen bg-gradient-to-b from-rose-50/70 via-pink-50/30 to-white dark:from-slate-950 dark:via-purple-950/40 dark:to-slate-950 text-slate-800 dark:text-slate-100 pb-20 selection:bg-pink-200 dark:selection:bg-pink-900 transition-colors duration-300">
 
       {/* Top Navigation */}
+      <CloudSyncStatus visible={!isGateOpen} />
       <Navbar
         points={points}
         notesCount={notes.length}

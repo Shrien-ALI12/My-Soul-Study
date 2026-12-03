@@ -1,4 +1,4 @@
-import { trackActivity } from '../services/telegramService.js';
+import { trackActivity } from '../services/auditService.js';
 import React, { useState } from 'react';
 import { RotateCw, ChevronRight, ChevronLeft, Sparkles, CheckCircle2, Bookmark, Lightbulb, BookOpen } from 'lucide-react';
 

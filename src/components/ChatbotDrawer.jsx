@@ -1,3 +1,4 @@
+import { useCloudState } from '../services/cloudStore.js';
 import React, { useState, useRef, useEffect } from 'react';
 import { 
   X, Send, Sparkles, Heart, Bot, Image as ImageIcon, Trash2, 
@@ -5,7 +6,7 @@ import {
   AlertCircle, ChevronDown, BookOpen, BookmarkPlus, Mic, HelpCircle, Info
 } from 'lucide-react';
 import { askGemini } from '../services/geminiService.js';
-import { trackActivity } from '../services/telegramService.js';
+import { trackActivity } from '../services/auditService.js';
 import { logChatbotQuestion } from '../services/activityTracker.js';
 import FormattedMessage from './FormattedMessage.jsx';
 
@@ -98,14 +99,14 @@ export default function ChatbotDrawer({
     else setInternalIsOpen(val);
   };
 
-  const [messages, setMessages] = useState(() => {
+  const [messages, setMessages] = useCloudState('chat', () => {
     try {
       const saved = localStorage.getItem('shery_chat_history_v1');
       return saved ? JSON.parse(saved) : INITIAL_MESSAGES;
     } catch {
       return INITIAL_MESSAGES;
     }
-  });
+  }, { legacyKeys: ['shery_chat_history_v1'] });
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [mode, setMode] = useState('balanced'); // 'balanced' | 'academic' | 'easy' | 'romantic'
@@ -147,14 +148,6 @@ export default function ChatbotDrawer({
   }, [isOpen, isSplitView]);
 
   const hasApiKey = Boolean(localStorage.getItem('shery_gemini_api_key'));
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('shery_chat_history_v1', JSON.stringify(messages));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [messages]);
 
   const scrollToBottom = () => {
     const container = messagesRef.current;

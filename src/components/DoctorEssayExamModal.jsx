@@ -8,7 +8,7 @@ import {
 import { HANY_STEREO_ESSAY_QUESTIONS } from '../data/hanyStereoEssayQuestions.js';
 import { gradeEssayAnswer } from '../services/essayGradingService.js';
 import { sendAutomaticExamReport } from '../services/emailService.js';
-import { notifyExamCompleted, trackActivity } from '../services/telegramService.js';
+import { notifyExamCompleted, trackActivity } from '../services/auditService.js';
 import ChemicalDiagram from './ChemicalDiagram.jsx';
 
 export default function DoctorEssayExamModal({ 

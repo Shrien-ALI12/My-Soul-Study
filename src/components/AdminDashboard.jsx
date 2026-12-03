@@ -1,9 +1,11 @@
 import { EMAIL_PRESETS } from '../data/emailPresets.js';
 import React, { useState, useEffect } from 'react';
 import { X, Lock, Upload, Plus, FileText, HelpCircle, Sparkles, Check, Download, AlertCircle, Trash2, Key, Bot, ExternalLink, Mic, Play, Pause, Heart, Clock, RotateCcw, Eye, MessageSquare, History, Search, RefreshCw, Mail, Send, Cloud, Globe, Megaphone } from 'lucide-react';
-import TelegramActivityPanel from './TelegramActivityPanel.jsx';
+import AuditLogPanel from './AuditLogPanel.jsx';
+import { useVoiceNotes, importLegacyVoiceNotes } from '../services/voiceNotesService.js';
+import { useCloudState } from '../services/cloudStore.js';
 import { getEmailConfig, saveEmailConfig, getSentEmailLogs, sendCustomSystemMessage, sendAutomaticExamReport, buildSystemEmailHtml, getEmailServerStatus, emailTextToHtml } from '../services/emailService.js';
-import { authorizeVisitor, getTelegramServerStatus } from '../services/telegramService.js';
+import { authorizeVisitor, getAuditServerStatus } from '../services/auditService.js';
 import { publishAnnouncementToServer } from '../services/announcementService.js';
 
 
@@ -46,6 +48,15 @@ export default function AdminDashboard({
   const [pinInput, setPinInput] = useState('');
   const [authError, setAuthError] = useState(false);
   const [activeTab, setActiveTab] = useState('pdf'); // 'pdf' | 'json-questions' | 'manual-question' | 'summary' | 'backup'
+  const [contentBusy, setContentBusy] = useState(false);
+  const [contentError, setContentError] = useState('');
+  const runContent = async (event, handler) => {
+    event?.preventDefault();
+    if (contentBusy) return;
+    setContentBusy(true); setContentError('');
+    try { await handler(event); } catch (error) { setContentError(error.message); }
+    finally { setContentBusy(false); }
+  };
 
   // PDF Form state
   const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id || '');
@@ -91,42 +102,54 @@ export default function AdminDashboard({
   const [vnAudioUrl, setVnAudioUrl] = useState('');
   const [vnPreviewText, setVnPreviewText] = useState('');
   const [vnSuccess, setVnSuccess] = useState(false);
+  const [vnAudioFile, setVnAudioFile] = useState(null);
+  const [vnError, setVnError] = useState('');
+  const [vnUploading, setVnUploading] = useState(false);
+  const [vnProgress, setVnProgress] = useState(0);
+  const [vnDuration, setVnDuration] = useState(0);
+  const [vnDraftId, setVnDraftId] = useState(() => `vn-${crypto.randomUUID()}`);
+  const voiceMigration = useVoiceNotes();
 
   const handleAudioUpload = (e) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setVnAudioUrl(event.target.result);
-      };
-      reader.readAsDataURL(file);
+      if (file.size > 25 * 1024 * 1024) { setVnError('حجم الملف أكبر من ٢٥ ميجا. اختار ملفاً أصغر.'); e.target.value = ''; return; }
+      setVnError(''); setVnAudioFile(file); setVnAudioUrl(''); setVnDuration(0);
+      const url = URL.createObjectURL(file), audio = new Audio(url);
+      const clear = () => URL.revokeObjectURL(url);
+      audio.onloadedmetadata = () => { if (Number.isFinite(audio.duration)) setVnDuration(Math.round(audio.duration)); clear(); };
+      audio.onerror = clear;
       if (!vnTitle) {
         setVnTitle(file.name.replace(/\.[^/.]+$/, ""));
       }
     }
   };
 
-  const handleAddVoiceNoteSubmit = (e) => {
+  const handleAddVoiceNoteSubmit = async (e) => {
     e.preventDefault();
-    if (!vnTitle.trim()) return;
-
-    if (onAddVoiceNote) {
-      onAddVoiceNote({
-        id: `vn-${Date.now()}`,
+    if (vnUploading) return;
+    setVnSuccess(false); setVnError('');
+    if (!vnTitle.trim() || (!vnAudioFile && !vnAudioUrl.trim())) { setVnError('اكتب عنواناً واختار ملف صوت أو رابطاً مباشراً.'); return; }
+    setVnUploading(true); setVnProgress(0);
+    try {
+      const published = await onAddVoiceNote({
+        id: vnDraftId,
         title: vnTitle,
         category: vnCategory,
         audioUrl: vnAudioUrl || null,
+        file: vnAudioFile,
+        onProgress: setVnProgress,
         previewText: vnPreviewText || 'رسالة حب بصوت طارق لشيري ❤️',
-        durationText: '0:30',
+        durationSeconds: vnDuration,
+        durationText: vnDuration ? `${Math.floor(vnDuration / 60)}:${String(vnDuration % 60).padStart(2, '0')}` : '',
         date: new Date().toLocaleDateString('ar-EG')
       });
-    }
-
-    setVnTitle('');
-    setVnAudioUrl('');
-    setVnPreviewText('');
-    setVnSuccess(true);
-    setTimeout(() => setVnSuccess(false), 3000);
+      if (!published) throw Error('التسجيل ده اتحذف من جهاز تاني. اختار الملف وسجّله بعنوان جديد لإعادة نشره.');
+      setVnTitle(''); setVnAudioUrl(''); setVnPreviewText(''); setVnAudioFile(null); setVnDuration(0);
+      setVnDraftId(`vn-${crypto.randomUUID()}`);
+      setVnSuccess(true);
+    } catch (error) { setVnError(error.message); }
+    finally { setVnUploading(false); }
   };
 
   // Gemini API Key state
@@ -230,7 +253,7 @@ export default function AdminDashboard({
   useEffect(() => {
     if (!isOpen || !isAuthenticated) return;
     let cancelled = false;
-    getTelegramServerStatus().then(status => {
+    getAuditServerStatus().then(status => {
       // server is reachable
     }).catch(() => {
       // Keep admin authenticated even if transient network check fails
@@ -239,7 +262,7 @@ export default function AdminDashboard({
   }, [isOpen, isAuthenticated]);
 
   // Email Dispatcher State
-  const [emailConfig, setEmailConfig] = useState(() => getEmailConfig());
+  const [emailConfig, setEmailConfig] = useCloudState('email-config', () => getEmailConfig(), { legacyKeys: ['shery_email_config_v2'], adminOnly: true });
   const [emailSubject, setEmailSubject] = useState('🌸 إشعار متابعة وتفوق أكاديمي — Shery\'s World');
   const [emailHeadline, setEmailHeadline] = useState('مرحباً دكتورة شيرين 🌸');
   const [emailMessage, setEmailMessage] = useState('رصدت منظومة المتابعة الذكية اليوم تميزكِ الاستثنائي في مذاكرة الكيمياء العضوية.\nخطوة تلو الأخرى نحو رسالة الماجستير بكل تفوق وفخر! ✨');
@@ -249,7 +272,7 @@ export default function AdminDashboard({
   const [emailPreviewOpen, setEmailPreviewOpen] = useState(false);
   const [emailServerReady, setEmailServerReady] = useState(null);
   const [emailServerInfo, setEmailServerInfo] = useState({ provider: null, senderEmail: '', testEmail: 'tarekattallah0@gmail.com' });
-  const [sentLogs, setSentLogs] = useState(() => getSentEmailLogs());
+  const [sentLogs, setSentLogs] = useCloudState('email-logs', () => getSentEmailLogs(), { legacyKeys: ['shery_email_sent_logs_v2'], adminOnly: true });
 
   useEffect(() => {
     if (!isOpen || !isAuthenticated || activeTab !== 'emails') return;
@@ -348,8 +371,7 @@ export default function AdminDashboard({
       await publishAnnouncementToServer({
         headline: emailHeadline || 'مرحباً دكتورة شيرين 🌸',
         message: emailMessage,
-        badge: 'إشعار صادر عن المنظومة الأكاديمية الذكية 🌸',
-        pin: '1617'
+        badge: 'إشعار صادر عن المنظومة الأكاديمية الذكية 🌸'
       });
 
       setPlatformPublishResult({
@@ -373,11 +395,11 @@ export default function AdminDashboard({
     catch (error) { setAuthError(error.message || "تعذر تسجيل الدخول."); }
   };
 
-  const handleAddPdf = (e) => {
+  const handleAddPdf = async (e) => {
     e.preventDefault();
     if (!lectureTitle.trim() || !lecturePdfUrl.trim()) return;
 
-    onAddLecture(selectedCourseId, {
+    await onAddLecture(selectedCourseId, {
       id: `lec-${Date.now()}`,
       title: lectureTitle,
       doctorId: selectedCourseId,
@@ -408,7 +430,7 @@ export default function AdminDashboard({
     }
   };
 
-  const handleImportJsonQuestions = () => {
+  const handleImportJsonQuestions = async () => {
     try {
       setJsonError('');
       const parsed = JSON.parse(jsonInput);
@@ -429,13 +451,13 @@ export default function AdminDashboard({
         Number.isInteger(question.correctAnswer) && question.correctAnswer >= 0 && question.correctAnswer < question.options.length)) {
         throw new Error('كل سؤال يحتاج نصاً واختيارات ورقم إجابة صحيحاً يبدأ من صفر.');
       }
-      onAddQuestions(targetCourse, questionsToAdd.map((question, index) => ({ ...question,
+      await onAddQuestions(targetCourse, questionsToAdd.map((question, index) => ({ ...question,
         id: `q-import-${Date.now()}-${index}`, doctorId: targetCourse, studyFileId: jsonFileId })));
       setJsonSuccess(true);
       setJsonInput('');
       setTimeout(() => setJsonSuccess(false), 3000);
     } catch (err) {
-      setJsonError('حدث خطأ في قراءة ملف الـ JSON: ' + err.message);
+      setJsonError('تعذر إضافة الأسئلة: ' + err.message);
     }
   };
 
@@ -450,7 +472,7 @@ export default function AdminDashboard({
     }
   };
 
-  const handleAddManualQuestion = (e) => {
+  const handleAddManualQuestion = async (e) => {
     e.preventDefault();
     if (!qFileId || !manualQuestion.trim() || !option0.trim() || !option1.trim()) return;
 
@@ -465,7 +487,7 @@ export default function AdminDashboard({
       tarekNote: tarekNote || 'شاطرة يا شيري يا روحي ❤️'
     };
 
-    onAddQuestions(qCourseId, [newQ]);
+    await onAddQuestions(qCourseId, [newQ]);
     setManualQuestion('');
     setOption0('');
     setOption1('');
@@ -477,12 +499,12 @@ export default function AdminDashboard({
     setTimeout(() => setManualSuccess(false), 3000);
   };
 
-  const handleAddSummaryOrCard = (e) => {
+  const handleAddSummaryOrCard = async (e) => {
     e.preventDefault();
     if (!summaryFileId) return;
     if (contentType === 'flashcard') {
       if (!fcFront.trim() || !fcBack.trim()) return;
-      onAddFlashcard(summaryCourseId, {
+      await onAddFlashcard(summaryCourseId, {
         id: `fc-${Date.now()}`,
         doctorId: summaryCourseId,
         studyFileId: summaryFileId,
@@ -495,7 +517,7 @@ export default function AdminDashboard({
       setFcHint('');
     } else {
       if (!capTitle.trim() || !capContent.trim()) return;
-      onAddSummary(summaryCourseId, {
+      await onAddSummary(summaryCourseId, {
         id: `sum-${Date.now()}`,
         doctorId: summaryCourseId,
         studyFileId: summaryFileId,
@@ -582,7 +604,7 @@ export default function AdminDashboard({
                 </h3>
               </div>
               <div className="text-xs text-slate-400">
-                الإضافات بتتحفظ في الموقع على الجهاز الحالي
+                المحتوى بيتحفظ على السيرفر وبيظهر على كل الأجهزة
               </div>
             </div>
 
@@ -692,7 +714,7 @@ export default function AdminDashboard({
                 }`}
               >
                 <Eye className="w-3.5 h-3.5" />
-                <span>سجل نشاط شيري والمحادثات 👁️</span>
+                <span>سجل النشاط والتغييرات 👁️</span>
               </button>
 
               <button
@@ -708,7 +730,7 @@ export default function AdminDashboard({
 
             {/* TAB 1: Add PDF Lecture */}
             {activeTab === 'pdf' && (
-              <form onSubmit={handleAddPdf} className="space-y-4">
+              <form onSubmit={event => void runContent(event, handleAddPdf)} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1.5">
@@ -853,7 +875,7 @@ export default function AdminDashboard({
 
                 <button
                   type="button"
-                  onClick={handleImportJsonQuestions}
+                  onClick={() => void runContent(null, handleImportJsonQuestions)}
                   disabled={!jsonInput.trim()}
                   className="w-full py-3 rounded-xl bg-gradient-to-r from-pink-500 to-rose-400 hover:from-pink-600 hover:to-rose-500 text-white font-bold text-sm shadow-md shadow-pink-200 transition-all disabled:opacity-50 cursor-pointer"
                 >
@@ -864,7 +886,7 @@ export default function AdminDashboard({
 
             {/* TAB 3: Add Manual Question */}
             {activeTab === 'manual-question' && (
-              <form onSubmit={handleAddManualQuestion} className="space-y-3.5">
+              <form onSubmit={event => void runContent(event, handleAddManualQuestion)} className="space-y-3.5">
                 <DoctorFileSelect courses={courses} doctorId={qCourseId} fileId={qFileId} onDoctorChange={id => { setQCourseId(id); setQFileId(''); }} onFileChange={setQFileId} />
 
                 <div>
@@ -985,7 +1007,7 @@ export default function AdminDashboard({
 
             {/* TAB 4: Add Summary or Flashcard */}
             {activeTab === 'summary' && (
-              <form onSubmit={handleAddSummaryOrCard} className="space-y-4">
+              <form onSubmit={event => void runContent(event, handleAddSummaryOrCard)} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <DoctorFileSelect courses={courses} doctorId={summaryCourseId} fileId={summaryFileId} onDoctorChange={id => { setSummaryCourseId(id); setSummaryFileId(''); }} onFileChange={setSummaryFileId} />
 
@@ -1198,6 +1220,8 @@ export default function AdminDashboard({
               </div>
             )}
 
+            {contentBusy && <p role="status" className="p-3 text-sm text-pink-700">جاري رفع الملفات وحفظ المحتوى على السيرفر…</p>}
+            {contentError && <p role="alert" className="p-3 bg-rose-50 text-rose-800 rounded-xl text-sm">{contentError}</p>}
             {/* TAB 6: Voice Notes Management */}
             {activeTab === 'voice-notes' && (
               <div className="space-y-6">
@@ -1253,16 +1277,18 @@ export default function AdminDashboard({
                       <input
                         type="text"
                         value={vnAudioUrl}
-                        onChange={(e) => setVnAudioUrl(e.target.value)}
+                        onChange={(e) => { setVnAudioUrl(e.target.value); setVnAudioFile(null); }}
+                        disabled={vnUploading}
                         placeholder="رابط مباشر لملف صوتي أو ارفع ملف من جهازك..."
                         className="min-w-0 w-full flex-1 py-2.5 px-3 rounded-xl border border-pink-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-pink-500 font-mono"
                       />
                       <label className="px-4 py-2.5 rounded-xl bg-pink-100 hover:bg-pink-200 text-pink-700 text-xs font-bold cursor-pointer transition-colors flex items-center gap-1.5 shrink-0">
                         <Upload className="w-3.5 h-3.5" />
-                        <span>رفع ملف صوت</span>
+                        <span>{vnAudioFile?.name || 'اختيار ملف صوت'}</span>
                         <input 
                           type="file" 
                           accept="audio/*" 
+                          disabled={vnUploading}
                           onChange={handleAudioUpload} 
                           className="hidden" 
                         />
@@ -1284,21 +1310,30 @@ export default function AdminDashboard({
                   </div>
 
                   {vnSuccess && (
-                    <div className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200 flex items-center gap-2">
+                    <div role="status" className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200 flex items-center gap-2">
                       <Check className="w-4 h-4 text-emerald-600" />
                       <span>تم حفظ ونشر التسجيل الصوتي لشيري بنجاح! 🎙️🎉</span>
                     </div>
                   )}
 
+                  {vnError && <p role="alert" className="p-3 rounded-xl bg-rose-50 text-rose-800 text-sm">{vnError}</p>}
+                  {vnUploading && <p role="status" className="text-xs text-pink-700">{vnProgress < 100 ? `جاري رفع التسجيل… ${vnProgress}٪` : 'اكتمل رفع الملف؛ جاري تأكيد نشره…'}</p>}
+
                   <button
                     type="submit"
+                    disabled={vnUploading || voiceMigration.migrating}
                     className="w-full py-3 rounded-xl bg-gradient-to-r from-pink-500 to-rose-400 hover:from-pink-600 hover:to-rose-500 text-white font-bold text-sm shadow-md shadow-pink-200 transition-all cursor-pointer"
                   >
-                    حفظ وإضافة التسجيل الصوتي
+                    {vnUploading ? 'جاري الرفع والنشر…' : 'رفع ونشر التسجيل لشيري'}
                   </button>
                 </form>
 
                 {/* List of existing voice notes with delete option */}
+                {(voiceMigration.localCount > 0 || voiceMigration.error || voiceMigration.migrating) && <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-2 text-sm text-amber-900">
+                  <p>{voiceMigration.migrating ? 'جاري نقل الفويسات القديمة من الجهاز…' : `فيه ${voiceMigration.localCount} تسجيل قديم على الجهاز محتاج النقل للسيرفر.`}</p>
+                  {voiceMigration.error && <p role="alert" className="break-words">{voiceMigration.error}</p>}
+                  <button disabled={voiceMigration.migrating || vnUploading} onClick={() => void importLegacyVoiceNotes()} className="min-h-11 px-4 rounded-xl bg-white border border-amber-200 font-bold">إعادة نقل التسجيلات القديمة</button>
+                </div>}
                 <div className="pt-4 border-t border-pink-100">
                   <h4 className="text-xs font-bold text-slate-700 mb-3">
                     التسجيلات الصوتية الحالية ({voiceNotes.length}):
@@ -1319,7 +1354,7 @@ export default function AdminDashboard({
                         {onDeleteVoiceNote && (
                           <button
                             type="button"
-                            onClick={() => onDeleteVoiceNote(vn.id)}
+                            onClick={async () => { try { await onDeleteVoiceNote(vn.id); } catch (error) { setVnError(error.message); } }}
                             className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
                             title="حذف التسجيل"
                           >
@@ -1333,7 +1368,7 @@ export default function AdminDashboard({
               </div>
             )}
 
-            {activeTab === 'activity' && <TelegramActivityPanel />}
+            {activeTab === 'activity' && <AuditLogPanel />}
 
             {/* TAB 8: Emails Dispatcher & Progress Reports */}
             {activeTab === 'emails' && (
