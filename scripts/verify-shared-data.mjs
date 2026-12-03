@@ -34,7 +34,9 @@ try {
   assert.equal((await request(documents, 'GET', '/api/study-data?key=notes')).status, 401);
   assert.equal((await request(documents, 'GET', '/api/study-data?key=notes', null, owner, { origin: 'https://other.example' })).status, 403);
   assert.equal((await request(documents, 'POST', '/api/study-data', { action: 'save', key: 'courses', value: [], revision: 0 }, student)).status, 403);
-  const existing = (await request(documents, 'GET', '/api/study-data?key=notes', null, owner)).body.document;
+  const initialNotes = await request(documents, 'GET', '/api/study-data?key=notes', null, owner);
+  assert.equal(initialNotes.status, 200, initialNotes.body?.error);
+  const existing = initialNotes.body.document;
   const baseline = existing?.value || [];
   const note = { id: 'note-' + suffix, title: 'Cross-device fixture' };
   let saved = await request(documents, 'POST', '/api/study-data', { action: 'save', key: 'notes', value: [...baseline, note], revision: existing?.revision || 0 }, owner);

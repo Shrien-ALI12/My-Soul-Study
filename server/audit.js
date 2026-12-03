@@ -47,8 +47,22 @@ export function describeChanges(before, after) {
   return { total, changes, truncated: total > changes.length };
 }
 export async function appendAudit(db, req, visitor, { id = randomUUID(), type = 'action', action = type, details = {}, at = Date.now(), source = 'server' }) {
-  await db.query(`INSERT INTO audit_logs (event_id, actor_role, actor_session, event_type, action, occurred_at, source, details, request_context)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb) ON CONFLICT (actor_role,event_id) DO NOTHING`,
+  // Old local archives must not reappear after an administrator clears history.
+  if (source === 'migration' || details.action === 'legacy_import') {
+    const original = details.timestamp ?? details.openTimestamp;
+    const originalAt = typeof original === 'number' ? original : Date.parse(original);
+    at = Number.isFinite(originalAt) ? originalAt : 0;
+  }
+  return db.query(`WITH state AS MATERIALIZED (
+      SELECT cleared_before,generation FROM audit_history_state WHERE singleton=true FOR SHARE
+    ) INSERT INTO audit_logs (event_id, actor_role, actor_session, event_type, action, occurred_at, source, details, request_context)
+    SELECT $1,$2,$3,$4,$5,$6::timestamptz,$7,$8::jsonb,$9::jsonb FROM state
+    WHERE $7='server' OR state.generation=0 OR $6::timestamptz > state.cleared_before
+    ON CONFLICT (actor_role,event_id) DO NOTHING RETURNING sequence::text`,
   [id, visitor.role, visitor.id, type, action, new Date(at), source, JSON.stringify(redact(details)), JSON.stringify(requestContext(req))]);
+}
+
+export async function getAuditHistoryState(db) {
+  return (await db.query('SELECT generation::text,cleared_before,cleared_by,deleted_count::text FROM audit_history_state WHERE singleton=true')).rows[0];
 }
 

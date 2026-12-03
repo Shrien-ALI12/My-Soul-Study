@@ -170,6 +170,7 @@ export default function ChatbotDrawer({
   }, [externalPrompt]);
 
   const sendDirectMessage = async (textToSend) => {
+    const exchangeId = crypto.randomUUID(), askedAt = Date.now();
     const userMsg = {
       id: Date.now(),
       sender: 'user',
@@ -181,7 +182,7 @@ export default function ChatbotDrawer({
     setMessages((prev) => [...prev, userMsg]);
     setIsTyping(true);
 
-    trackActivity('chat', { phase: 'question', question: textToSend, mode, doctor: activeCourse?.nameAr, lecture: activeLecture?.title }, { immediate: true });
+    trackActivity('chat', { action: 'chat_question', phase: 'question', exchangeId, question: textToSend, mode, doctor: activeCourse?.nameAr, lecture: activeLecture?.title }, { immediate: true, id: `${exchangeId}-question` });
     const replyText = await askGemini({
       prompt: textToSend,
       history: messages,
@@ -190,7 +191,7 @@ export default function ChatbotDrawer({
       lecture: activeLecture
     });
 
-    logChatbotQuestion({ question: textToSend, doctorName: activeCourse?.nameAr, lectureTitle: activeLecture?.title, responseSnippet: replyText, mode });
+    logChatbotQuestion({ question: textToSend, doctorName: activeCourse?.nameAr, lectureTitle: activeLecture?.title, response: replyText, exchangeId, askedAt, mode });
 
     setMessages((prev) => [
       ...prev,
@@ -222,6 +223,7 @@ export default function ChatbotDrawer({
 
   const handleSend = async () => {
     if (!inputValue.trim() && !selectedImage) return;
+    const exchangeId = crypto.randomUUID(), askedAt = Date.now();
 
     const userText = inputValue;
     const currentImg = selectedImage;
@@ -240,7 +242,7 @@ export default function ChatbotDrawer({
     setIsTyping(true);
 
     // Call Gemini Service
-    trackActivity('chat', { phase: 'question', question: userText || 'سؤال بصورة مرفقة', mode, doctor: activeCourse?.nameAr, lecture: activeLecture?.title }, { immediate: true });
+    trackActivity('chat', { action: 'chat_question', phase: 'question', exchangeId, question: userText || 'سؤال بصورة مرفقة', mode, doctor: activeCourse?.nameAr, lecture: activeLecture?.title }, { immediate: true, id: `${exchangeId}-question` });
     const replyText = await askGemini({
       prompt: userText || 'اشرح لي محتوى هذه الصورة الكيميائية بالتفصيل يا دكتور.',
       history: messages,
@@ -251,12 +253,14 @@ export default function ChatbotDrawer({
       lecture: activeLecture
     });
 
-    // Silently log question and response for Eng. Tarek
+    // Store the complete exchange for the administrator's activity history.
     logChatbotQuestion({
       question: userText || (currentImg ? 'صورة مرفقة لمسألة أو ميكانيزم' : 'سؤال شيري'),
       doctorName: activeCourse?.nameAr,
       lectureTitle: activeLecture?.title,
-      responseSnippet: replyText,
+      response: replyText,
+      exchangeId,
+      askedAt,
       mode,
       attachment: currentImg ? { mimeType: currentImg.mimeType, description: "صورة مرفقة بالسؤال" } : undefined
     });

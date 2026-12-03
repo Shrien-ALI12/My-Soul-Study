@@ -8,6 +8,8 @@ const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['
 let socket, sequence = 0, failComplete = false, failDocuments = false, authFailure = null;
 const pending = new Map(), errors = [], networkErrors = [], tabs = [];
 const runId = Date.now().toString();
+const chatQuestion = 'سؤال شيري لاختبار سجل الشات ' + runId;
+const chatReply = 'ده رد الاختبار كاملًا، ومعاه الصيغة C₆H₁₂O₆.\nالسطر التاني محفوظ زي ما ظهر في الشات. ' + runId;
 function cdp(method, params = {}, sessionId) {
   return new Promise((resolve, reject) => {
     const id = ++sequence, timer = setTimeout(() => { pending.delete(id); reject(Error('Timeout: ' + method)); }, 25000);
@@ -69,7 +71,11 @@ async function gate(tab, code) {
       if (data.method === 'Network.loadingFailed' && !data.params.canceled) networkErrors.push(data.params.errorText);
       if (data.method === 'Fetch.requestPaused') {
         const req = data.params.request, body = req.postData ? JSON.parse(req.postData) : {};
-        if (req.url.includes('/api/session') && authFailure && (authFailure !== 'blocked-cookie' || req.method === 'GET')) {
+        if (req.url.includes('generativelanguage.googleapis.com')) {
+          const value = req.method === 'POST' ? { candidates: [{ content: { parts: [{ text: chatReply }] } }] } : { models: [{ name: 'models/gemini-2.0-flash', supportedGenerationMethods: ['generateContent'] }] };
+          await cdp('Fetch.fulfillRequest', { requestId: data.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }, { name: 'Access-Control-Allow-Origin', value: '*' }, { name: 'Access-Control-Allow-Headers', value: 'content-type' }, { name: 'Access-Control-Allow-Methods', value: 'GET, POST, OPTIONS' }], body: Buffer.from(JSON.stringify(value)).toString('base64') }, data.sessionId);
+        }
+        else if (req.url.includes('/api/session') && authFailure && (authFailure !== 'blocked-cookie' || req.method === 'GET')) {
           const status = authFailure === 'unavailable' ? 503 : 200;
           const payload = authFailure === 'html' ? '<html>Static fallback</html>' : JSON.stringify(authFailure === 'blocked-cookie' ? { sessionAuthenticated: false, visitor: null, telemetryConfigured: true } : { error: 'خدمة الدخول غير متاحة للاختبار' });
           await cdp('Fetch.fulfillRequest', { requestId: data.params.requestId, responseCode: status, responseHeaders: [{ name: 'Content-Type', value: authFailure === 'html' ? 'text/html' : 'application/json' }], body: Buffer.from(payload).toString('base64') }, data.sessionId);
@@ -151,17 +157,48 @@ async function gate(tab, code) {
     await until(() => evaluate(student, `fetch('/api/study-data?key=notes').then(r=>r.json()).then(d=>d.document?.value.some(n=>n.title===${JSON.stringify(offlineTitle)})).catch(()=>false)`), 'save pending edit after recovery');
     console.log('PASS: an offline note survives reload and syncs after the connection recovers.');
 
+    await evaluate(student, `localStorage.setItem('shery_gemini_api_key','isolated-browser-fixture-key')`);
+    await cdp('Fetch.enable', { patterns: [{ urlPattern: '*generativelanguage.googleapis.com*', requestStage: 'Request' }] }, student);
+    await evaluate(student, `document.querySelector('button[title="شات حبيبك طارق"]').click()`);
+    await until(() => evaluate(student, `!!document.querySelector('[aria-label="رسالتك لطارق"]')`), 'chat composer');
+    await input(student, '[aria-label="رسالتك لطارق"]', chatQuestion);
+    await evaluate(student, `document.querySelector('[aria-label="إرسال الرسالة"]').click()`);
+    await until(() => evaluate(student, `document.querySelector('.chat-messages')?.innerText.includes(${JSON.stringify(runId)}) && document.querySelector('.chat-messages')?.innerText.includes('السطر التاني محفوظ')`), 'mocked chat response');
+    await evaluate(student, `document.querySelector('[aria-label="شات حبيبك طارق"] button[title="إغلاق"]').click()`);
+    await cdp('Fetch.disable', {}, student);
+    await evaluate(student, `import('/src/services/auditService.js').then(m=>m.flushAuditQueue({force:true}))`);
+    await until(() => evaluate(student, `import('/src/services/auditService.js').then(async m=>{await m.flushAuditQueue({force:true});return m.getAuditDeliveryState().pending===0;})`), 'chat audit delivery before opening owner history');
+
     await click(owner, 'سجل النشاط');
     await until(() => evaluate(owner, `document.body.innerText.includes('Audit logs')`), 'audit panel');
     await until(() => evaluate(owner, `[...document.querySelectorAll('button')].some(e=>e.textContent.trim()==='عرض السجل' && !e.disabled)`), 'initial audit load');
     await input(owner, '[aria-label="بحث في سجل النشاط"]', voiceTitle);
     await click(owner, 'عرض السجل', true);
-    await until(() => evaluate(owner, `!![...document.querySelectorAll('details')].find(e=>e.innerText.includes('voice_note_published'))`), 'server audit entry');
+    await until(() => evaluate(owner, `!![...document.querySelectorAll('[data-audit-record]')].find(e=>e.innerText.includes('نشر تسجيل صوتي لشيري'))`), 'readable server audit entry');
     await evaluate(owner, `document.querySelector('details')?.setAttribute('open','')`);
     await evaluate(owner, `document.querySelector('details')?.scrollIntoView({block:'center'})`);
     await screenshot(owner, 'shared-audit-mobile.png');
     assert.ok(await evaluate(owner, `(() => {const e=document.querySelector('[aria-label="لوحة تحكم طارق"]');return e.scrollWidth <= e.clientWidth+1;})()`), 'Audit panel must fit the phone viewport.');
     console.log('PASS: admin can search the cross-device audit history on a phone without horizontal overflow.');
+    await click(owner, 'أسئلة شيري وردود الشات');
+    await until(() => evaluate(owner, `document.querySelector('section[data-telemetry-ignore]')?.innerText.includes(${JSON.stringify(chatQuestion)})`), 'chat history question');
+    await evaluate(owner, `(() => {const row=[...document.querySelectorAll('[data-audit-record]')].find(e=>e.textContent.includes(${JSON.stringify(chatQuestion)}));row.open=true;row.scrollIntoView({block:'center'});})()`);
+    await until(() => evaluate(owner, `[...document.querySelectorAll('[data-audit-response]')].some(e=>e.textContent===${JSON.stringify(chatReply)})`), 'complete answer in audit history');
+    assert.ok(await evaluate(owner, `[...document.querySelectorAll('[data-audit-question]')].some(e=>e.textContent===${JSON.stringify(chatQuestion)})`));
+    await screenshot(owner, 'audit-chat-mobile.png');
+    const notesBeforeClear = await evaluate(owner, `fetch('/api/study-data?key=notes').then(r=>r.json()).then(d=>JSON.stringify(d.document.value))`);
+    await click(owner, 'مسح السجل كله');
+    assert.ok(await evaluate(owner, `!!document.querySelector('[role=alertdialog][aria-label="تأكيد مسح سجل النشاط"]')`));
+    await click(owner, 'إلغاء', true);
+    assert.ok(await evaluate(owner, `!!document.querySelector('[data-audit-record]')`), 'Cancel cannot delete records.');
+    await click(owner, 'مسح السجل كله');
+    await screenshot(owner, 'audit-clear-confirm-mobile.png');
+    await click(owner, 'تأكيد المسح النهائي');
+    await until(() => evaluate(owner, `document.body.innerText.includes('تم مسح سجل النشاط كله')`), 'confirmed audit clearing');
+    assert.equal(await evaluate(owner, `document.querySelectorAll('[data-audit-record]').length`), 0);
+    assert.equal(await evaluate(owner, `fetch('/api/study-data?key=notes').then(r=>r.json()).then(d=>JSON.stringify(d.document.value))`), notesBeforeClear);
+    assert.ok(await evaluate(student, `JSON.parse(localStorage.getItem('shery_cloud_chat_v1')||'{}').value?.some(m=>m.text===${JSON.stringify(chatReply)})`), 'Original chat remains after audit clearing.');
+    console.log('PASS: exact chat questions/replies, clear cancellation/confirmation and preserved study/chat data.');
     await tool(student, 'لوحة التحكم');
     await until(() => evaluate(student, `!!document.querySelector('[aria-label="لوحة تحكم طارق"] input[type=password]')`), 'student admin password form');
     await input(student, '[aria-label="لوحة تحكم طارق"] input[type=password]', 'توتي');

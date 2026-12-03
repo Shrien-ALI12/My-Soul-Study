@@ -29,6 +29,20 @@ function queue() { if (!memoryQueue) { const saved = [...read(QUEUE_KEY, []), ..
 function persist() { if (save(QUEUE_KEY, queue())) { try { localStorage.removeItem('shery_telegram_outbox_v2'); } catch {} } }
 function log(record) { save(LOG_KEY, [{ ...record, at: Date.now() }, ...read(LOG_KEY, [])].slice(0, 100)); }
 export function getAuditDeliveryState() { return { pending: queue().length, lastError, memoryOnly, retryAt, logs: read(LOG_KEY, []) }; }
+export function clearLocalAuditHistory(clearedBefore) {
+  const cutoff = new Date(clearedBefore).getTime();
+  if (!Number.isFinite(cutoff) || cutoff <= 0) return;
+  memoryQueue = queue().filter(event => event.at > cutoff);
+  persist();
+  for (const key of [LOG_KEY, 'shery_telegram_delivery_v2', 'shery_study_sessions_log', 'shery_study_chat_log']) {
+    const recent = read(key, []).filter(entry => {
+      const original = entry.at ?? entry.timestamp ?? entry.openTimestamp;
+      return (typeof original === 'number' ? original : Date.parse(original)) > cutoff;
+    });
+    try { if (recent.length) save(key, recent); else localStorage.removeItem(key); } catch {}
+  }
+  lastError = '';
+}
 const sensitive = /token|password|secret|api.?key|pin|nickname|authorization|cookie|credential/i;
 export function sanitizeDetails(value, key = '') {
   if (sensitive.test(key)) return '[محجوب]';
@@ -53,12 +67,12 @@ export function trackActivity(type, details = {}, options = {}) {
   const config = getAuditConfig();
   const flag = type === 'chat' ? 'notifyChat' : type.startsWith('exam') || type === 'essay_answer' ? 'notifyExams' : type === 'login' ? 'notifyLogin' : type === 'session_end' ? 'notifySessionEnd' : 'notifyActions';
   if (!config.enabled || !config[flag]) return;
-  const event = { id: options.id || crypto.randomUUID(), type, at: Date.now(), actorRole: currentVisitor()?.role, details: sanitizeDetails(details) };
+  const event = { id: options.id || crypto.randomUUID(), type, at: Number.isFinite(options.at) ? options.at : Date.now(), actorRole: currentVisitor()?.role, details: sanitizeDetails(details) };
   if (queue().some(item => item.id === event.id)) return event.id;
   const encoded = JSON.stringify(event.details);
-  if (new TextEncoder().encode(encoded).length > 80000) {
+  if (new TextEncoder().encode(encoded).length > (type === 'chat' ? 900000 : 80000)) {
     const characters = Array.from(encoded);
-    for (let offset = 0; offset < characters.length; offset += 18000) queue().push({ ...event, id: crypto.randomUUID(), details: { reportId: event.id, part: Math.floor(offset / 18000) + 1, parts: Math.ceil(characters.length / 18000), content: characters.slice(offset, offset + 18000).join('') } });
+    for (let offset = 0; offset < characters.length; offset += 18000) queue().push({ ...event, id: crypto.randomUUID(), details: { reportId: event.id, part: Math.floor(offset / 18000) + 1, parts: Math.ceil(characters.length / 18000), content: characters.slice(offset, offset + 18000).join(''), phase: details.phase, exchangeId: details.exchangeId, questionPreview: details.question?.slice(0, 160), responsePreview: (details.response || details.responseSnippet)?.slice(0, 160) } });
   } else queue().push(event);
   persist();
   if (options.immediate) void flushAuditQueue();
@@ -170,6 +184,7 @@ export function flushAuditQueue({ keepalive = false, force = false } = {}) {
         throw Error(result.error || 'لم يؤكد السيرفر وصول الدفعة.');
       }
       const accepted = new Set(result.accepted);
+      if (result.history?.cleared_before) clearLocalAuditHistory(result.history.cleared_before);
       const migrated = batch.filter(event => accepted.has(event.id) && event.id.startsWith('legacy-')).map(event => event.id);
       if (migrated.length) save('shery_audit_imported_ids_v1', [...new Set([...read('shery_audit_imported_ids_v1', []), ...migrated])]);
       memoryQueue = queue().filter(event => !accepted.has(event.id));persist();lastError = '';retryAt = 0;
@@ -190,7 +205,7 @@ export async function sendAuditTestEvent() {
 }
 export function notifySheryLogin(details) { return trackActivity('login', details, { immediate: true }); }
 export function notifyExamCompleted(details) { return trackActivity('exam_completed', details, { immediate: true }); }
-export function notifyChatbotQuestion(details) { return trackActivity('chat', details, { immediate: true }); }
+export function notifyChatbotQuestion(details) { return trackActivity('chat', details, { immediate: true, id: details.exchangeId ? `${details.exchangeId}-response` : undefined }); }
 export function notifySessionEnded(details) { return trackActivity('session_end', details); }
 
 export function migrateLocalActivity() {
@@ -200,7 +215,8 @@ export function migrateLocalActivity() {
       const actorRole = entry.visitorRole || currentVisitor()?.role;
       const id = ('legacy-' + type + '-' + entry.id).replace(/[^\w-]/g, '-').slice(0, 100);
       if (!entry.id || confirmed.has(id) || (actorRole && actorRole !== currentVisitor()?.role)) continue;
-      trackActivity(type, { ...entry, action: 'legacy_import', legacyType: key }, { id });
+      const originalAt = typeof (entry.timestamp ?? entry.openTimestamp) === 'number' ? (entry.timestamp ?? entry.openTimestamp) : Date.parse(entry.timestamp);
+      trackActivity(type, { ...entry, action: 'legacy_import', legacyType: key }, { id, at: Number.isFinite(originalAt) ? originalAt : 0 });
     }
   }
 }

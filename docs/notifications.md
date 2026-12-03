@@ -103,7 +103,16 @@ authenticated session. Expired sessions are confirmed before requesting login.
 Open **لوحة التحكم → سجل النشاط والتغييرات**. The admin-only view lists records
 from all devices, with actor, server receipt time, client event time, session,
 source, device context and details. Filter by actor/type/date, search, paginate,
-or download the currently displayed rows as JSON.
+or download the currently displayed rows with their complete details as JSON.
+Actions are described in Arabic with the clicked item, selected value, study
+context, and relevant results. The **أسئلة شيري وردود الشات** button filters to
+Shery's conversations. Expanding a conversation shows the complete question and
+answer, mode, doctor/file context and timestamps, including older stored replies.
+New question/response pairs share an exchange ID and appear as one completed
+exchange. Historical multipart responses are reassembled when opened.
+
+The list transfers short summaries only. Full details are loaded on expansion;
+exports use bounded batches. Repeated scrolling is reduced to reading milestones.
 
 Server changes and their audit record commit in the same database transaction.
 Change records also identify the edited fields and records. Client interactions
@@ -111,9 +120,20 @@ use a persistent outbox and leave it only after a committed
 database acknowledgment. A unique `(actor_role,event_id)` key deduplicates retries
 across processes and cold starts. The actor comes from the signed HttpOnly cookie;
 clients cannot claim a different role or a server source. Client-reported actions
-are distinguished from confirmed server mutations. Records cannot be updated or
-deleted through the app; a database trigger rejects row updates and deletes.
+are distinguished from confirmed server mutations. Individual rows cannot be
+edited or deleted; a database trigger rejects those operations.
 This is an application audit trail, not a third-party tamper-proof archive.
+
+An administrator can select **مسح السجل كله**, review the warning and confirm
+permanent deletion of all audit history across devices. This operation includes
+audit copies of questions and answers; the chat document, study content, notes,
+points and uploaded files remain intact. Confirmation is checked by the server.
+The purge executes in a transaction through a restricted database function, with
+a receipt that makes retries of the same operation safe. It records a history
+boundary so old offline queues and browser archives cannot restore deleted logs.
+New activity after clearing continues to be recorded. Original data is not
+cleared when the schema migrations are applied. Deleted database pages become
+available for reuse; normal Postgres vacuuming manages their reclamation.
 
 Passwords, PINs, cookies, provider credentials, inline binary data and URL query
 secrets are redacted on the server. Rate limits and payload caps limit ingestion.
@@ -131,6 +151,7 @@ Use the isolated branch in ignored `.env.test.local`, never production:
 node scripts/migrate-database.mjs --test
 npm run test:shared
 npm run test:auth
+npm run test:audit
 npm run dev -- --mode test --port 4176 --host 127.0.0.1
 node scripts/verify-shared-browser.cjs
 ```
@@ -138,7 +159,10 @@ node scripts/verify-shared-browser.cjs
 The API suite checks authorization, origin checks, durable deduplication,
 redaction, immutable records, pagination, migration receipts, deleted-record
 protection, concurrent writes, real private uploads/downloads, and offline audit
-recovery. The browser suite uses isolated Chrome contexts, simulates a failed
+recovery. The audit suite also checks complete long replies, reconstructed legacy
+answers, lightweight summaries, admin-only confirmed clearing, unchanged study
+documents/uploads, stale-queue suppression and safe retries of a completed clear.
+The browser suite uses isolated Chrome contexts, simulates a failed
 publication, imports a phone recording, checks second-device playback and notes,
 and inspects the audit screen at a 390px mobile viewport. All fixtures stay on
 the verification branch. Tests never send Telegram or email messages.
