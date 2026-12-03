@@ -141,7 +141,7 @@ export default function DoctorEssayExamModal({
       // Reward points
       if (onEarnPoints && result.awardedMarks) {
         const points = Math.round(result.awardedMarks * 20); // 5 marks = 100 points
-        onEarnPoints(points);
+        onEarnPoints(points, 'essay', { title: doctor?.nameAr, detail: currentQ.question_ar });
       }
 
       // Confetti celebration if 4 or above!

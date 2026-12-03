@@ -43,7 +43,7 @@ export default function FocusTimerModal({ isOpen, onClose, onEarnPoints }) {
       stopAmbientSound();
       playCompletionChime();
       confetti({ particleCount: 90, spread: 75 });
-      if (onEarnPoints) onEarnPoints(TIMER_MODES[mode].points);
+      if (onEarnPoints) onEarnPoints(TIMER_MODES[mode].points, mode, { title: TIMER_MODES[mode].label });
     }
 
     return () => clearInterval(interval);

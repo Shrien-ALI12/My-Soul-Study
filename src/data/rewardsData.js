@@ -38,8 +38,8 @@ export const INITIAL_REWARDS = [
     pointsRequired: 2000,
     icon: "Gift",
     claimed: false
-  }
-  ,{ id: 'rew-6', title: 'رسالة حب مخصوص ليكي 💌', description: 'رسالة جديدة من طارق تحتفل بتعبك وإنجازك.', pointsRequired: 50, icon: 'Heart', claimed: false },
+  },
+  { id: 'rew-6', title: 'رسالة حب مخصوص ليكي 💌', description: 'رسالة جديدة من طارق تحتفل بتعبك وإنجازك.', pointsRequired: 50, icon: 'Heart', claimed: false },
   { id: 'rew-7', title: 'شوكولاتة على ذوقك 🍫', description: 'اختاري الشوكولاتة اللي بتحبيها وهتوصلك من طارق.', pointsRequired: 100, icon: 'Gift', claimed: false },
   { id: 'rew-8', title: 'آيس كريم وحاجة حلوة 🍦', description: 'استراحة حلوة تستاهليها بعد مجهودك.', pointsRequired: 150, icon: 'Coffee', claimed: false },
   { id: 'rew-9', title: 'مكالمة فضفضة ورواقان 📞', description: 'نص ساعة ليكي مع طارق تحكي فيها براحتك.', pointsRequired: 200, icon: 'Heart', claimed: false },

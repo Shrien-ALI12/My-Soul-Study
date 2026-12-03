@@ -1,14 +1,31 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { X, Gift, Heart, Check, Sparkles, Coffee, Flower2, UtensilsCrossed } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import RewardHistory from './RewardHistory.jsx';
 
 export default function RewardsModal({ isOpen, onClose, points, rewards, onClaimReward }) {
+  const [busy, setBusy] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const requests = useRef(new Map());
+  const inFlight = useRef(false);
   if (!isOpen) return null;
 
-  const handleClaim = (reward) => {
-    if (points >= reward.pointsRequired && !reward.claimed) {
+  const handleClaim = async (reward) => {
+    if (inFlight.current || reward.claimed || points < reward.pointsRequired) return;
+    inFlight.current = true;
+    setBusy(reward.id); setError(''); setMessage('');
+    if (!requests.current.has(reward.id)) requests.current.set(reward.id, crypto.randomUUID());
+    try {
+      const { claim } = await onClaimReward(reward.id, requests.current.get(reward.id));
+      requests.current.delete(reward.id);
       confetti({ particleCount: 90, spread: 80 });
-      onClaimReward(reward.id, reward.pointsRequired);
+      setMessage(claim.emailStatus === 'sent' ? `مبروك! اتسجل استلام ${claim.title} واترسل تأكيد ليكي ونسخة لطارق 💌` : 'مبروك! استلامك اتسجل والنقاط اتخصمت. تأكيد البريد لسه ما اتبعتش؛ تقدري تعيدي إرساله من سجل المكافآت.');
+    } catch (error) {
+      if (error.status && error.status < 500) requests.current.delete(reward.id);
+      setError(error.message);
+    } finally {
+      setBusy(''); inFlight.current = false;
     }
   };
 
@@ -43,6 +60,9 @@ export default function RewardsModal({ isOpen, onClose, points, rewards, onClaim
           </div>
         </div>
 
+        <p className="text-xs text-slate-500 mb-4">إجابة مراجعة صحيحة: ٢٠ نقطة • تدريب امتحان: ١٠ • كل إجابة صحيحة في الامتحان: ١٥ • إتقان كارت: ١٥ • جلسة تركيز: ٢٥. الرصيد بيتجدد كل ٨ ساعات، والمكافأة الواحدة تُستلم مرة واحدة.</p>
+        {message && <p role="status" className="rounded-xl bg-emerald-50 p-3 mb-4 text-sm text-emerald-800">{message}</p>}
+        {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 mb-4 text-sm text-rose-800">{error}</p>}
         {/* Rewards List */}
         <div className="space-y-3.5">
           {rewards.map((reward) => {
@@ -90,14 +110,14 @@ export default function RewardsModal({ isOpen, onClose, points, rewards, onClaim
                   ) : (
                     <button
                       onClick={() => handleClaim(reward)}
-                      disabled={!canAfford}
+                      disabled={!canAfford || Boolean(busy)}
                       className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
                         canAfford
                           ? 'bg-gradient-to-r from-pink-500 to-rose-400 hover:from-pink-600 hover:to-rose-500 text-white shadow-sm shadow-pink-200 hover:scale-105 cursor-pointer'
                           : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
                       }`}
                     >
-                      صرف الهدية 🎁
+                      {busy === reward.id ? 'جاري تأكيد الاستلام…' : canAfford ? 'استلام المكافأة 🎁' : `ناقصك ${reward.pointsRequired - points} نقطة`}
                     </button>
                   )}
                 </div>
@@ -106,9 +126,10 @@ export default function RewardsModal({ isOpen, onClose, points, rewards, onClaim
           })}
         </div>
 
+        <RewardHistory />
         {/* Footer note */}
         <div className="mt-6 text-center text-xs text-slate-400 font-medium">
-          أي هدية بتصرفيها بتبلغي بيها الباشمهندس طارق ويتنفذ فوراً بدون نقاش! ❤️
+          استلامك بيتسجل لطارق بتفاصيل النقاط والأنشطة، وبيتبعتهالك تأكيد على البريد لترتيب الهدية ❤️
         </div>
       </div>
     </div>

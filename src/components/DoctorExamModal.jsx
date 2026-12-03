@@ -164,7 +164,7 @@ export default function DoctorExamModal({
       setInstantChecked(prev => ({ ...prev, [currentIndex]: true }));
       const isCorrect = optIndex === currentQ?.correctAnswer;
       if (isCorrect && onEarnPoints) {
-        onEarnPoints(10);
+        onEarnPoints(10, 'practice', { title: doctor?.nameAr, detail: currentQ?.question });
       }
     }
   };
@@ -184,7 +184,7 @@ export default function DoctorExamModal({
     });
 
     if (examMode === 'real' && onEarnPoints) {
-      onEarnPoints(correctCount * 15);
+      onEarnPoints(correctCount * 15, 'exam', { title: doctor?.nameAr, detail: `${correctCount} إجابة صحيحة من ${activeQuestions.length}` });
     }
 
     // Automatically dispatch performance report to Dr. Shireen's email

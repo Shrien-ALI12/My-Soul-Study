@@ -25,7 +25,7 @@ export default function FlashcardsView({ flashcards = [], summaries = [], onEarn
 
   const toggleMastered = (cardId) => {
     trackActivity("action", { action: "flashcard_mastered", cardId, front: currentCard?.front, mastered: !masteredCards.has(cardId) });
-    if (!masteredCards.has(cardId)) onEarnPoints?.(15);
+    if (!masteredCards.has(cardId)) onEarnPoints?.(15, 'flashcard', { title: currentCard?.front });
     setMasteredCards((prev) => {
       const next = new Set(prev);
       if (next.has(cardId)) {
@@ -93,7 +93,11 @@ export default function FlashcardsView({ flashcards = [], summaries = [], onEarn
 
             {/* 3D Flip Card */}
             <div 
-              onClick={() => setIsFlipped(!isFlipped)}
+              role="button"
+              tabIndex={0}
+              aria-label="قلب كارت المراجعة"
+              onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.currentTarget.click(); } }}
+              onClick={() => { trackActivity('action', { action: 'flashcard_flipped', front: currentCard?.front, cardId: currentCard?.id, showAnswer: !isFlipped }); setIsFlipped(!isFlipped); }}
               className="relative w-full min-h-[320px] sm:min-h-[360px] cursor-pointer perspective-1000 group"
             >
               <div 

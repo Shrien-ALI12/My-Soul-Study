@@ -43,6 +43,7 @@ async function synchronize(entry) {
         entry.migrated = true;
         entry.legacyValue = undefined;
       }
+      if (document && document.revision < entry.revision) return;
       const remote = document?.value ?? entry.initial;
       entry.value = entry.pending ? mergeChanges(entry.base, entry.value, remote) : remote;
       entry.base = remote;
@@ -92,6 +93,20 @@ export async function ensureCloudSaved(key) {
     if (!entry.pending) return;
   }
   throw Error('التغييرات محفوظة محلياً، ولسه في انتظار تأكيد الحفظ على السيرفر.');
+}
+// Rewards are committed atomically by their API, then published to these caches.
+export function acceptCloudDocuments(documents) {
+  for (const [key, document] of Object.entries(documents || {})) {
+    const entry = entries.get(key);
+    if (!entry || document.revision < entry.revision) continue;
+    entry.value = document.value;
+    entry.base = document.value;
+    entry.revision = document.revision;
+    entry.pending = false;
+    entry.hydrated = true;
+    entry.error = '';
+    changed(entry);
+  }
 }
 export function useCloudState(key, initializer, options = {}) {
   const entryRef = useRef(null);

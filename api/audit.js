@@ -17,6 +17,7 @@ const summary = `jsonb_strip_nulls(jsonb_build_object(
   'hasResponse',a.details ? 'response' OR a.details ? 'responseSnippet',
   'selected',left(a.details->>'selected',160),'earned',a.details->'earned','cost',a.details->'cost',
   'checked',a.details->'checked','mode',a.details->'mode','percent',a.details->'percent',
+  'open',a.details->'open','showAnswer',a.details->'showAnswer','reason',left(a.details->>'reason',200),
   'front',left(a.details->>'front',160),'message',left(a.details->>'message',200)
 )) AS details`;
 

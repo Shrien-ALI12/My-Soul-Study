@@ -169,6 +169,31 @@
   flex-shrink: 0;
 }
 
+/* A single scrollable workspace keeps every admin destination reachable. */
+.admin-panel.admin-panel--authenticated {
+  max-width: 1280px;
+  height: 92dvh;
+  padding: 0;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+.admin-workspace { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.admin-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.5rem 1.5rem 1.25rem 4.5rem; border-bottom: 1px solid var(--outline); }
+.admin-layout { flex: 1; display: grid; grid-template-columns: 225px minmax(0, 1fr); min-height: 0; }
+.admin-sidebar { padding: 1.5rem 1rem; border-left: 1px solid var(--outline); background: var(--surface-muted); overflow-y: auto; }
+.admin-content { padding: 1.5rem; overflow-y: auto; overscroll-behavior: contain; }
+.admin-mobile-select { display: none; }
+@media (max-width: 767px) {
+  .admin-panel.admin-panel--authenticated { height: 94dvh; }
+  .admin-header { padding: 1.1rem 1rem; padding-left: 4rem; gap: .75rem; }
+  .admin-header h3 { font-size: 1.1rem; }
+  .admin-layout { display: flex; flex-direction: column; }
+  .admin-sidebar { padding: .75rem 1rem; border-left: 0; border-bottom: 1px solid var(--outline); flex-shrink: 0; overflow: visible; }
+  .admin-mobile-select { display: block; }
+  .admin-desktop-nav { display: none; }
+  .admin-content { padding: 1rem; flex: 1; }
+}
+
 .pdf-panel {
   min-width: 0;
 }

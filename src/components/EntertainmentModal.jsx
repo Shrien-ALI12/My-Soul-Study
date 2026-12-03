@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Gamepad2, Smile, HelpCircle, Sparkles, RotateCcw, Check, Award, Trophy, Heart, Dices, CircleDot } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { GENERAL_JOKES, GENERAL_RIDDLES, CUTE_MEMORY_CARDS, WHEEL_PRIZES } from '../data/entertainmentData.js';
+import { GENERAL_JOKES, GENERAL_RIDDLES, CUTE_MEMORY_CARDS } from '../data/entertainmentData.js';
+import { submitRewardAction } from '../services/rewardsService.js';
 
 export default function EntertainmentModal({ isOpen, onClose, onEarnPoints }) {
   const [activeTab, setActiveTab] = useState('jokes'); // 'jokes' | 'riddles' | 'memory' | 'tictactoe' | 'wheel'
@@ -23,6 +24,8 @@ export default function EntertainmentModal({ isOpen, onClose, onEarnPoints }) {
   // Lucky Wheel State
   const [isSpinning, setIsSpinning] = useState(false);
   const [wheelResult, setWheelResult] = useState(null);
+  const [wheelError, setWheelError] = useState('');
+  const spinId = useRef(null);
   const memoryTimeoutRef = useRef(null);
   const opponentTimeoutRef = useRef(null);
   const wheelTimeoutRef = useRef(null);
@@ -87,7 +90,7 @@ export default function EntertainmentModal({ isOpen, onClose, onEarnPoints }) {
         if (next.size === CUTE_MEMORY_CARDS.length / 2 && !memoryWon) {
           setMemoryWon(true);
           confetti({ particleCount: 70, spread: 60 });
-          if (onEarnPoints) onEarnPoints(50);
+          if (onEarnPoints) onEarnPoints(50, 'memory', { title: 'إكمال كل أزواج لعبة الذاكرة' });
         }
         setFlippedIndices([]);
       } else {
@@ -129,7 +132,7 @@ export default function EntertainmentModal({ isOpen, onClose, onEarnPoints }) {
       setGameStatus('shery');
       setScore(s => ({ ...s, shery: s.shery + 1 }));
       confetti({ particleCount: 60, spread: 50 });
-      if (onEarnPoints) onEarnPoints(30);
+      if (onEarnPoints) onEarnPoints(30, 'tictactoe', { title: 'الفوز على طارق في إكس أو' });
       return;
     } else if (winner === 'draw') {
       setGameStatus('draw');
@@ -166,19 +169,23 @@ export default function EntertainmentModal({ isOpen, onClose, onEarnPoints }) {
   };
 
   // Lucky Spin Wheel handler
-  const handleSpinWheel = () => {
-    if (isSpinning || wheelTimeoutRef.current !== null) return;
+  const handleSpinWheel = async () => {
+    if (isSpinning) return;
     setIsSpinning(true);
     setWheelResult(null);
-
-    wheelTimeoutRef.current = setTimeout(() => {
-      wheelTimeoutRef.current = null;
-      const prize = WHEEL_PRIZES[Math.floor(Math.random() * WHEEL_PRIZES.length)];
-      setWheelResult(prize);
-      setIsSpinning(false);
+    setWheelError('');
+    spinId.current ||= crypto.randomUUID();
+    try {
+      const { claim } = await submitRewardAction({ action: 'spin', id: spinId.current });
+      spinId.current = null;
+      setWheelResult({ text: claim.title, emailStatus: claim.emailStatus });
       confetti({ particleCount: 80, spread: 70 });
-      if (prize.id === 3 && onEarnPoints) onEarnPoints(50);
-    }, 1800);
+    } catch (error) {
+      if (error.status && error.status < 500) spinId.current = null;
+      setWheelError(error.message);
+    } finally {
+      setIsSpinning(false);
+    }
   };
 
   const toggleRiddleReveal = (id) => {
@@ -400,7 +407,7 @@ export default function EntertainmentModal({ isOpen, onClose, onEarnPoints }) {
           {activeTab === 'wheel' && (
             <div className="py-4 text-center space-y-5 max-w-md mx-auto">
               <div className="p-3 rounded-2xl bg-pink-50 border border-pink-200 text-xs text-slate-700 font-medium">
-                دوسي على زرار اللف، والهدية اللي تطلعلك طارق هينفذهالك بكل حب! 🎁✨
+                ليكي لفة هدايا كل ٨ ساعات. الهدية بتتسجل عند طارق وبيتبعتلك تأكيد بالبريد 🎁✨
               </div>
 
               {/* Wheel Graphic */}
@@ -423,6 +430,7 @@ export default function EntertainmentModal({ isOpen, onClose, onEarnPoints }) {
                 {isSpinning ? "العجلة بتلف... 🎲" : "لفّي عجلة المفاجآت! 🎡"}
               </button>
 
+              {wheelError && <p role="alert" className="text-sm text-rose-700">{wheelError}</p>}
               {/* Result Box */}
               {wheelResult && (
                 <div className="p-4 rounded-2xl bg-gradient-to-r from-pink-100 via-rose-100 to-pink-50 border-2 border-pink-300 animate-fadeIn text-center shadow-xs">
@@ -433,6 +441,7 @@ export default function EntertainmentModal({ isOpen, onClose, onEarnPoints }) {
                   <span className="text-[11px] text-rose-500 font-bold block mt-1">
                     طارق ملتزم بتنفيذ الجائزة فوراً! 💍❤️
                   </span>
+                  <p className="text-xs mt-2 text-slate-700">{wheelResult.emailStatus === 'sent' ? 'اترسل تأكيد ليكي ونسخة لطارق 💌' : 'الهدية محفوظة. تابعي تأكيد البريد من سجل المكافآت.'}</p>
                 </div>
               )}
             </div>

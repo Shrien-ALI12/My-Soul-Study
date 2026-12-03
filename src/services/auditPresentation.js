@@ -13,6 +13,9 @@ export function describeAuditEvent(event) {
     button_clicked: () => 'الضغط على زر' + quoted(d.label), control_clicked: () => 'فتح اختيار' + quoted(d.label),
     link_opened: () => 'فتح رابط' + quoted(d.label), selection_changed: () => 'تغيير' + quoted(d.label) + ' إلى' + quoted(d.selected),
     option_changed: () => (d.checked ? 'تفعيل' : 'إلغاء تفعيل') + quoted(d.label),
+    details_toggled: () => (d.open ? 'فتح تفاصيل' : 'إغلاق تفاصيل') + quoted(d.label),
+    flashcard_flipped: () => (d.showAnswer ? 'عرض إجابة كارت المراجعة' : 'الرجوع لسؤال كارت المراجعة') + quoted(d.front),
+    study_section_opened: () => 'فتح قسم' + quoted(d.section),
     file_selected: () => 'اختيار ملف للرفع' + quoted(d.files?.map(file => file.name).join('، ')),
     scroll: () => d.percent ? `قراءة حتى ${d.percent}٪ من القسم` : 'التمرير داخل الصفحة',
     media_play: () => 'تشغيل صوت أو فيديو', media_pause: () => 'إيقاف الصوت أو الفيديو مؤقتاً', media_ended: () => 'انتهاء تشغيل الصوت أو الفيديو',
@@ -25,6 +28,8 @@ export function describeAuditEvent(event) {
     questions_added: () => 'إضافة أسئلة جديدة', summary_added: () => 'إضافة ملخص' + quoted(titleOf(d)), flashcard_added: () => 'إضافة كارت مراجعة' + quoted(d.flashcard?.front || d.front),
     data_saved: () => 'حفظ ' + (documentNames[d.document] || 'بيانات الدراسة'), data_imported: () => 'نقل ' + (documentNames[d.document] || 'بيانات قديمة') + ' من الجهاز',
     email_sent: () => 'إرسال رسالة بريد' + quoted(d.subject || titleOf(d)),
+    reward_claimed: () => `استلام مكافأة مقابل ${d.cost || 0} نقطة` + quoted(d.title),
+    points_earned: () => `الحصول على ${d.earned} نقطة — ${d.reason || 'نشاط داخل الموقع'}`,
     legacy_import: () => 'نقل سجل قديم من الجهاز', reset: () => 'تصفير النقاط', redeem: () => `استبدال ${d.cost || 0} نقطة بمكافأة` + quoted(d.rewardTitle)
   };
   if (event.type === 'note' && action === 'add') return 'إضافة ملاحظة' + quoted(titleOf(d));
@@ -52,6 +57,8 @@ export function activityFacts(event) {
     ['الإجابة المقالية', d.text], ['النتيجة', d.score !== undefined ? `${d.score} / ${d.maxMarks ?? d.total ?? '—'}` : undefined],
     ['محتوى الملاحظة', d.note?.content], ['محتوى الملخص', d.summary?.content],
     ['النسبة', d.percentage !== undefined ? `${d.percentage}٪` : undefined], ['النقاط المكتسبة', d.earned], ['تكلفة المكافأة', d.cost],
+    ['سبب النقاط', d.reason], ['الرصيد قبل الاستلام', d.pointsBefore], ['الرصيد بعد الاستلام', d.pointsAfter],
+    ['أنشطة استحقاق المكافأة', d.activities?.map(item => `${item.label}: ${item.points} نقطة${item.context?.title ? ` — ${item.context.title}` : ''}`).join('، ')],
     ['مدة الجلسة', d.durationFormatted || d.elapsed], ['وقت الظهور الفعلي', d.visible],
     ['وقت التشغيل', Number.isFinite(d.position) ? `${Math.round(d.position)} ثانية` : undefined],
     ['الوقت المتبقي', Number.isFinite(d.remainingSeconds) ? `${Math.floor(d.remainingSeconds / 60)} دقيقة و${d.remainingSeconds % 60} ثانية` : undefined],

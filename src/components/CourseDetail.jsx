@@ -47,6 +47,7 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
   };
 
   const handleTabClick = (tabId) => {
+    trackActivity('action', { action: 'study_section_opened', doctor: course.nameAr, file: selectedFile?.title, section: tabs.find(tab => tab[0] === tabId)?.[1] || tabId });
     setActiveTab(tabId);
   };
 

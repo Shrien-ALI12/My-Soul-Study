@@ -10,6 +10,7 @@
     "db:migrate": "node scripts/migrate-database.mjs",
     "test:shared": "node scripts/verify-shared-data.mjs",
     "test:auth": "node scripts/verify-auth.mjs",
+    "test:rewards": "node scripts/verify-rewards.mjs",
     "test:audit": "node scripts/verify-audit.mjs"
   },
   "dependencies": {

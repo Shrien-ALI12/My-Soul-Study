@@ -48,14 +48,19 @@ export function initSessionTracker() {
     void flushAuditQueue({ keepalive: true });
   };
   const pageshow = event => { if(event.persisted) { current.ended = false;current.visibleSince=Date.now();trackActivity('session_resume', { sessionId: id, restored: true }); } };
-  const context = element => ({ section: element?.closest?.('[role=dialog]')?.getAttribute('aria-label') || element?.closest?.('article')?.querySelector('h3')?.textContent || 'الصفحة الرئيسية', page: window.location.pathname });
+  const context = element => ({ section: element?.closest?.('[data-audit-section]')?.getAttribute('data-audit-section') || element?.closest?.('[role=dialog]')?.getAttribute('aria-label') || element?.closest?.('article')?.querySelector('h3')?.textContent || 'الصفحة الرئيسية', page: window.location.pathname });
   const action = event => {
-    const element = event.target.closest?.('button,a,select,input[type=checkbox],input[type=radio]');
+    const element = event.target.closest?.('button,a,select,input[type=checkbox],input[type=radio],[role=button]');
     if(!element || element.closest('[data-telemetry-ignore]'))return;
     const text = element.getAttribute('aria-label') || element.getAttribute('title') || element.innerText || element.getAttribute('type') || element.tagName;
     // Record the action, never form values, credentials, image data or query strings.
     const href = element.tagName === 'A' ? element.getAttribute('href')?.split('?')[0] : undefined;
     trackActivity('action', { action: element.tagName === 'A' ? 'link_opened' : element.tagName === 'BUTTON' ? 'button_clicked' : 'control_clicked', label: text.trim().slice(0, 220), element: element.tagName.toLowerCase(), doctor: element.closest('article')?.querySelector('h3')?.textContent || undefined, href, ...context(element) });
+  };
+  const toggle = event => {
+    const element = event.target;
+    if (element.tagName !== 'DETAILS' || element.closest('[data-telemetry-ignore]')) return;
+    trackActivity('action', { action: 'details_toggled', label: element.querySelector(':scope > summary')?.textContent?.trim().slice(0, 220), open: element.open, ...context(element) });
   };
   const change = event => {
     const element = event.target;
@@ -86,11 +91,12 @@ export function initSessionTracker() {
   document.addEventListener('visibilitychange', visibility);
   document.addEventListener('click', action, true);
   document.addEventListener('change', change, true);document.addEventListener('scroll', scroll, true);
+  document.addEventListener('toggle', toggle, true);
   for(const name of ['play','pause','ended'])document.addEventListener(name, media, true);
   window.addEventListener('pagehide', pagehide);window.addEventListener('pageshow', pageshow);window.addEventListener('online', online);
   void flushAuditQueue();
   return () => {
-    clearInterval(heartbeat);clearTimeout(scrollTimer);document.removeEventListener('change', change, true);document.removeEventListener('scroll', scroll, true);
+    clearInterval(heartbeat);clearTimeout(scrollTimer);document.removeEventListener('change', change, true);document.removeEventListener('scroll', scroll, true);document.removeEventListener('toggle', toggle, true);
     for(const name of ['play','pause','ended'])document.removeEventListener(name, media, true);
     document.removeEventListener('visibilitychange', visibility);document.removeEventListener('click', action, true);
     window.removeEventListener('pagehide', pagehide);window.removeEventListener('pageshow', pageshow);window.removeEventListener('online', online);

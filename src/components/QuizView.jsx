@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import confetti from 'canvas-confetti';
+import { trackActivity } from '../services/auditService.js';
 import { HelpCircle, CheckCircle2, XCircle, Award, Sparkles, Heart, ChevronLeft, RotateCcw, Lightbulb, Bot } from 'lucide-react';
 
 export default function QuizView({ questions = [], courseTitle, onEarnPoints, onAskChatbot }) {
@@ -40,14 +41,15 @@ export default function QuizView({ questions = [], courseTitle, onEarnPoints, on
   };
 
   const handleSubmitAnswer = () => {
-    if (selectedOption === null) return;
+    if (selectedOption === null || isSubmitted) return;
     setIsSubmitted(true);
     const correct = selectedOption === currentQ.correctAnswer;
+    trackActivity('exam_answer', { mode: 'review', examTitle: courseTitle, question: currentQ.question, selected: currentQ.options?.[selectedOption], correct: currentQ.options?.[currentQ.correctAnswer], isCorrect: correct, questionIndex: currentIndex + 1 });
 
     if (correct) {
       setScore((prev) => prev + 1);
       triggerConfetti();
-      if (onEarnPoints) onEarnPoints(20); // 20 hearts per correct question!
+      if (onEarnPoints) onEarnPoints(20, 'quiz', { title: courseTitle, detail: currentQ.question });
     }
 
     setUserAnswers((prev) => ({
@@ -66,6 +68,7 @@ export default function QuizView({ questions = [], courseTitle, onEarnPoints, on
       setIsSubmitted(false);
     } else {
       setQuizFinished(true);
+      trackActivity('exam_completed', { mode: 'review', examTitle: courseTitle, score, total: questions.length, percentage: Math.round(score / questions.length * 100), answers: questions.map((question, index) => ({ question: question.question, selected: question.options?.[userAnswers[index]?.selected], isCorrect: userAnswers[index]?.isCorrect })) }, { immediate: true });
       triggerConfetti();
     }
   };

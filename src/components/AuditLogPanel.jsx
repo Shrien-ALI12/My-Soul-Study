@@ -50,9 +50,9 @@ function ActivityRecord({ event }) {
   </details>;
 }
 
-export default function AuditLogPanel() {
+export default function AuditLogPanel({ initialActor = '' }) {
   const [events, setEvents] = useState([]), [cursor, setCursor] = useState(null), [history, setHistory] = useState(null);
-  const [actor, setActor] = useState(''), [type, setType] = useState(''), [search, setSearch] = useState('');
+  const [actor, setActor] = useState(initialActor), [type, setType] = useState(''), [search, setSearch] = useState('');
   const [from, setFrom] = useState(''), [to, setTo] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [confirmClear, setConfirmClear] = useState(false);
   const [delivery, setDelivery] = useState(getAuditDeliveryState), [appliedFilters, setAppliedFilters] = useState('');

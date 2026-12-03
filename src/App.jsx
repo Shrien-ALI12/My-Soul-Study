@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Sparkles, Heart, BookOpen, Award, GraduationCap, Flame, ArrowLeft, Lightbulb, Phone, RefreshCw } from 'lucide-react';
 import Navbar from './components/Navbar.jsx';
 import CourseCard from './components/CourseCard.jsx';
@@ -22,12 +22,13 @@ import LoveGateModal from './components/LoveGateModal.jsx';
 import SmartAnnouncementModal from './components/SmartAnnouncementModal.jsx';
 import HeroBanner from './components/HeroBanner.jsx';
 import { INITIAL_COURSES } from './data/coursesData.js';
-import { INITIAL_REWARDS } from './data/rewardsData.js';
+import { INITIAL_REWARDS, mergeRewards } from './data/rewardsData.js';
+import { queueRewardPoints, submitRewardAction, flushRewardPoints } from './services/rewardsService.js';
 import { LOVE_MESSAGES } from './data/loveMessagesData.js';
 import { mergeDoctorCatalog, catalogAdditions } from './services/catalogService.js';
 import { trackActivity, getAuditServerStatus, migrateLocalActivity } from './services/auditService.js';
 import { sessionRevision, isCurrentSession, requireFreshLogin } from './services/sessionState.js';
-import { initSessionTracker } from './services/activityTracker.js';
+import { initSessionTracker, setVisitorIdentity, getVisitorIdentity } from './services/activityTracker.js';
 import { getPreferredTheme, applyTheme } from './services/themeService.js';
 import { isAnnouncementSeen, markAnnouncementAsSeen } from './services/announcementService.js';
 
@@ -84,13 +85,19 @@ export default function App() {
     }
   }, { legacyKeys: [STORAGE_KEY_COURSES, LEGACY_STORAGE_KEY_COURSES], adminOnly: true, serialize: catalogAdditions, restore: mergeDoctorCatalog });
 
-  const [progressData, setProgressData, progressSync] = useCloudState('progress', () => {
+  const [progressData, , progressSync] = useCloudState('progress', () => {
     const points = getInitialPoints();
     try { return { points, resetAt: Number(localStorage.getItem(STORAGE_KEY_POINTS_RESET)) || Date.now() }; }
     catch { return { points, resetAt: Date.now() }; }
   }, { legacyKeys: [STORAGE_KEY_POINTS] });
   const points = progressData.points;
-  const setPoints = update => setProgressData(previous => ({ ...previous, points: typeof update === 'function' ? update(previous.points) : update }));
+  const cyclePending = useRef(false);
+  const [rewardSyncError, setRewardSyncError] = useState('');
+  useEffect(() => {
+    const listener = event => setRewardSyncError(event.detail);
+    window.addEventListener('shery:reward-sync', listener);
+    return () => window.removeEventListener('shery:reward-sync', listener);
+  }, []);
 
   const [timeUntilReset, setTimeUntilReset] = useState(() => {
     try {
@@ -103,14 +110,14 @@ export default function App() {
     }
   });
 
-  const [rewards, setRewards] = useCloudState('rewards', () => {
+  const [rewards] = useCloudState('rewards', () => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_REWARDS);
       return saved ? JSON.parse(saved) : INITIAL_REWARDS;
     } catch {
       return INITIAL_REWARDS;
     }
-  }, { legacyKeys: [STORAGE_KEY_REWARDS] });
+  }, { legacyKeys: [STORAGE_KEY_REWARDS], restore: mergeRewards });
 
   const [notes, setNotes] = useCloudState('notes', () => {
     try {
@@ -242,8 +249,20 @@ export default function App() {
   // Start activity tracking only after a visitor has entered the study area.
   useEffect(() => {
     if (isGateOpen) return;
-    const cleanup = initSessionTracker();
-    return () => cleanup?.();
+    let cleanup, identity;
+    const start = event => {
+      const visitor = event?.detail;
+      if (visitor?.id) {
+        setVisitorIdentity({ ...visitor, label: visitor.role === 'tarek' ? 'الباشمهندس طارق' : 'دكتورة شيرين' });
+        if (identity === visitor.id && cleanup) return;
+        identity = visitor.id;
+      }
+      cleanup?.();
+      cleanup = initSessionTracker();
+    };
+    start({ detail: getVisitorIdentity() });
+    window.addEventListener('shery:cloud-ready', start);
+    return () => { window.removeEventListener('shery:cloud-ready', start); cleanup?.(); };
   }, [isGateOpen]);
 
   // Automatic 8-hour points reset and countdown updater
@@ -256,7 +275,12 @@ export default function App() {
 
         if (elapsed >= POINTS_RESET_INTERVAL_MS && progressSync.hydrated) {
           // 8 hours cycle completed! Reset points to 0
-          setProgressData({ points: 0, resetAt: now });
+          if (!cyclePending.current) {
+            cyclePending.current = true;
+            void submitRewardAction({ action: 'cycle', id: crypto.randomUUID() })
+              .catch(error => setRewardSyncError(error.message))
+              .finally(() => { cyclePending.current = false; });
+          }
           setTimeUntilReset(formatTimeRemaining(POINTS_RESET_INTERVAL_MS));
         } else {
           const remaining = POINTS_RESET_INTERVAL_MS - elapsed;
@@ -284,25 +308,15 @@ export default function App() {
   }, [progressData.resetAt, progressSync.hydrated]);
 
   // Points handlers
-  const handleEarnPoints = (amount) => {
-    trackActivity("points", { earned: amount });
-    setPoints((prev) => prev + amount);
+  const handleEarnPoints = (amount, source, context = {}) => {
+    queueRewardPoints(amount, source, context);
   };
 
   const handleManualResetPoints = () => {
-    trackActivity("points", { action: "reset" });
-    const now = Date.now();
-    setProgressData({ points: 0, resetAt: now });
-    setTimeUntilReset(formatTimeRemaining(POINTS_RESET_INTERVAL_MS));
+    void submitRewardAction({ action: 'reset', id: crypto.randomUUID() }).catch(error => setRewardSyncError(error.message));
   };
 
-  const handleClaimReward = (rewardId, cost) => {
-    trackActivity("points", { action: "redeem", rewardId, cost });
-    setPoints((prev) => Math.max(0, prev - cost));
-    setRewards((prev) =>
-      prev.map((r) => (r.id === rewardId ? { ...r, claimed: true } : r))
-    );
-  };
+  const handleClaimReward = (rewardId, id) => submitRewardAction({ action: 'claim', rewardId, id });
 
   // Notes handlers
   const handleAddNote = (newNote) => {
@@ -455,71 +469,9 @@ export default function App() {
               {/* Shery's Study Growth Tree Widget */}
               <GrowthTreeWidget points={points} notesCount={notes.length} timeUntilReset={timeUntilReset} />
 
-              {/* Doctor Hany Ibrahim Featured Master Guide Card */}
-              {(() => {
-                const hanyCourse = courses.find(c => c.id === 'doc-hany' || c.nameAr.includes('هاني'));
-                if (!hanyCourse) return null;
-                return (
-                  <div className="rounded-3xl p-5 sm:p-7 bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white shadow-xl shadow-pink-200/50 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/20 pb-3">
-                      <div className="flex items-center gap-2.5">
-                        <span className="p-2 bg-white/20 rounded-xl backdrop-blur-md text-base">🌟</span>
-                        <div>
-                          <span className="text-xs font-bold uppercase tracking-wider text-pink-200 block">الدكتور المكتمل 100% حالياً</span>
-                          <h3 className="text-lg sm:text-xl font-black">أ.د/ هاني إبراهيم — الكيمياء الفراغية (Stereochemistry 1)</h3>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedCourse(hanyCourse);
-                            setActiveLecture(hanyCourse.lectures?.[0] || null);
-                            setAutoOpenExam(false);
-                          }}
-                          className="px-3.5 py-1.5 rounded-xl bg-white text-pink-700 text-xs font-black hover:bg-pink-50 transition-colors shadow-sm"
-                        >
-                          مذاكرة المحاضرة 📖
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedCourse(hanyCourse);
-                            setActiveLecture(hanyCourse.lectures?.[0] || null);
-                            setAutoOpenExam(true);
-                          }}
-                          className="px-3.5 py-1.5 rounded-xl bg-purple-900/60 text-white border border-white/30 text-xs font-black hover:bg-purple-900/80 transition-colors shadow-sm"
-                        >
-                          قاعة الامتحانات (100 MCQ) 📝
-                        </button>
-                      </div>
-                    </div>
-
-                    <p className="text-xs sm:text-sm text-pink-50 leading-relaxed font-medium">
-                      يا دكتورة قلبي شيري 💍❤️، دكتور هاني هو أول دكتور جاهز ومكتمل بنسبة 100% بكافة ملفاته وتفاصيله؛ متاح ليكي فيه ملف الـ PDF الأصلي، مذاكرة تفصيلية بـ 10 محاور علمية مع رسوم المركبات الفراغية الحية، 20 كارت مراجعة ذكي، وقاعة امتحانات كاملة (100 سؤال MCQ بالحل والتفسير المزدوج).
-                    </p>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-center text-xs">
-                      <div className="p-2.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/15">
-                        <strong className="block text-amber-200 text-sm">19 صفحة</strong>
-                        <span className="text-[11px] text-pink-100">عارض PDF تفاعلي</span>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/15">
-                        <strong className="block text-amber-200 text-sm">10 محاور</strong>
-                        <span className="text-[11px] text-pink-100">شرح ورسوم مركبات</span>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/15">
-                        <strong className="block text-amber-200 text-sm">20 كارت</strong>
-                        <span className="text-[11px] text-pink-100">مفاهيم وقواعد CIP</span>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/15">
-                        <strong className="block text-amber-200 text-sm">100 سؤال</strong>
-                        <span className="text-[11px] text-pink-100">مود تدريب + مود امتحان</span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
+              {rewardSyncError && <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                {rewardSyncError} <button className="font-bold underline" onClick={() => void flushRewardPoints().catch(() => {})}>إعادة مزامنة النقاط</button>
+              </div>}
 
               {/* Courses Section Title */}
               <div className="flex items-center justify-between pt-4">

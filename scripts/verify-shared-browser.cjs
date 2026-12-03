@@ -30,6 +30,8 @@ async function input(tab, selector, value) {
   await evaluate(tab, `(() => { const e=document.querySelector(${JSON.stringify(selector)}); if(!e)throw Error('Missing input'); const p=e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:e.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(p,'value').set.call(e,${JSON.stringify(value)}); e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); })()`);
 }
 async function click(tab, text, exact = false) {
+  const selected = await evaluate(tab, `(()=>{const select=document.querySelector('[aria-label="اختر قسم لوحة التحكم"]');const option=select&&[...select.options].find(e=>e.textContent.includes(${JSON.stringify(text)}));if(!option)return false;select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
+  if (selected) return;
   await evaluate(tab, `(() => { const b=[...document.querySelectorAll('button')].find(e=>e.getBoundingClientRect().width && ${exact ? 'e.textContent.trim()===' : 'e.textContent.includes('}${JSON.stringify(text)}${exact ? '' : ')'}); if(!b)throw Error('Missing button: '+${JSON.stringify(text)}); b.click(); })()`);
 }
 async function tool(tab, text) {
@@ -172,6 +174,7 @@ async function gate(tab, code) {
     await click(owner, 'سجل النشاط');
     await until(() => evaluate(owner, `document.body.innerText.includes('Audit logs')`), 'audit panel');
     await until(() => evaluate(owner, `[...document.querySelectorAll('button')].some(e=>e.textContent.trim()==='عرض السجل' && !e.disabled)`), 'initial audit load');
+    await input(owner, '[aria-label="فلترة السجل بالمستخدم"]', '');
     await input(owner, '[aria-label="بحث في سجل النشاط"]', voiceTitle);
     await click(owner, 'عرض السجل', true);
     await until(() => evaluate(owner, `!![...document.querySelectorAll('[data-audit-record]')].find(e=>e.innerText.includes('نشر تسجيل صوتي لشيري'))`), 'readable server audit entry');

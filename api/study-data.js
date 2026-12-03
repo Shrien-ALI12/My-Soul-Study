@@ -3,6 +3,7 @@ import { requireVisitor } from '../server/auth.js';
 import { getPool, transaction } from '../server/database.js';
 import { appendAudit, describeChanges } from '../server/audit.js';
 import { mergeImported, deletedPaths } from '../src/services/dataMerge.js';
+import { mergeRewards } from '../src/data/rewardsData.js';
 
 const KEYS = new Set(['courses', 'notes', 'rewards', 'progress', 'schedule', 'chat', 'email-config', 'email-logs', 'preferences', 'announcement']);
 const ADMIN_KEYS = new Set(['courses', 'email-config', 'email-logs', 'announcement']);
@@ -47,7 +48,14 @@ export default api(async (req, res) => {
       const receipt = await db.query('INSERT INTO study_imports(import_id,document_key) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING import_id', [body.importId, key]);
       if (!receipt.rowCount) return { document: current ? { value: current.value, revision: current.revision } : null, migrated: true };
     } else if ((current?.revision || 0) !== body.revision) return { conflict: true, document: current ? { value: current.value, revision: current.revision } : null };
-    const value = body.action === 'migrate' ? mergeImported(current?.value, body.value, current?.tombstones || []) : body.value;
+    let value = body.action === 'migrate' ? mergeImported(current?.value, body.value, current?.tombstones || []) : body.value;
+    if (key === 'progress' && body.action === 'save' &&
+      (await db.query('SELECT 1 FROM reward_earnings UNION ALL SELECT 1 FROM reward_claims LIMIT 1')).rowCount) fail('النقاط بتتحفظ من نظام المكافآت. حدّث الصفحة وحاول تاني.', 400);
+    if (key === 'rewards') {
+      const receipts = new Set((await db.query('SELECT reward_id FROM reward_claims')).rows.map(row => row.reward_id));
+      value = mergeRewards(value).map(item => ({ ...item, claimed: receipts.has(item.id) || Boolean(current?.value?.find(old => old.id === item.id)?.claimed) ||
+        (body.action === 'migrate' && item.claimed) }));
+    }
     const tombstones = [...new Set([...(current?.tombstones || []), ...deletedPaths(current?.value, value)])];
     const saved = await db.query(`INSERT INTO study_documents(key,value,tombstones) VALUES($1,$2::jsonb,$3::jsonb)
       ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value, tombstones=EXCLUDED.tombstones, revision=study_documents.revision+1, updated_at=now() RETURNING value,revision`, [key, JSON.stringify(value), JSON.stringify(tombstones)]);
