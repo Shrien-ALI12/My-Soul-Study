@@ -4,6 +4,7 @@ import { loadEnv } from 'vite';
 const env = loadEnv('test', process.cwd(), '');
 if (!env.STUDY_TEST_BRANCH_ID || env.DATABASE_URL === loadEnv('development', process.cwd(), '').DATABASE_URL) throw Error('Isolated test database required');
 Object.assign(process.env, env);
+delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
 for (const name of ['GMAIL_USER','GMAIL_APP_PASSWORD','RESEND_API_KEY','RESEND_FROM_EMAIL']) delete process.env[name];
 const [{ getPool }, { default: session }, { default: api }, { deliverDirectMessageEmail }, { sendDirectMessageEmail }] = await Promise.all([
   import('../server/database.js'), import('../api/session.js'), import('../api/messages.js'), import('../server/directMessages.js'), import('../server/directMessageEmail.js')

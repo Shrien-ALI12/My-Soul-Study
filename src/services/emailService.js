@@ -1,4 +1,5 @@
 import { trackActivity } from './auditService.js';
+import { apiFetch } from './apiTransport.js';
 /**
  * Email Service for Shery's World
  * Dispatches automated study reports and custom platform messages to Dr. Shireen (shrieenabdella@gmail.com).
@@ -280,7 +281,7 @@ export function buildSystemEmailHtml({
 }
 
 export async function getEmailServerStatus() {
-  const response = await fetch('/api/send-email', { credentials: 'same-origin', signal: AbortSignal.timeout(10000) });
+  const response = await apiFetch('/api/send-email', { credentials: 'same-origin', signal: AbortSignal.timeout(10000) });
   const data = await response.json();
   if (!response.ok) throw Error(data.error || 'تعذر فحص إعدادات الإيميل.');
   return data;
@@ -313,7 +314,7 @@ export async function sendEmail({
   };
 
   try {
-    const res = await fetch('/api/send-email', {
+    const res = await apiFetch('/api/send-email', {
       method: 'POST',
       credentials: 'same-origin',
       headers: {

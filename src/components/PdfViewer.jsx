@@ -1,10 +1,27 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { isPrivateMediaUrl, resolveMediaUrl } from '../services/apiTransport.js';
 import { FileText, Download, ExternalLink, Maximize2, Sparkles, BookOpen, Columns2 } from 'lucide-react';
 import { getFileResource } from '../services/fileResources.js';
 
 export default function PdfViewer({ lecture, doctorName, isSplitView, onToggleSplitView }) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const resource = getFileResource(lecture);
+  const needsResolution = Capacitor.isNativePlatform() && isPrivateMediaUrl(resource.viewUrl);
+  const [resolved, setResolved] = useState(null);
+  const [fileError, setFileError] = useState('');
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setResolved(null); setFileError('');
+    if (needsResolution) void resolveMediaUrl(resource.viewUrl).then(url => {
+      if (active) setResolved({ source: resource.viewUrl, url });
+    }).catch(error => { if (active) setFileError(error.message); });
+    return () => { active = false; };
+  }, [resource.viewUrl, needsResolution, retry]);
+  const viewUrl = needsResolution ? (resolved?.source === resource.viewUrl ? resolved.url : '') : resource.viewUrl;
+  const downloadUrl = needsResolution ? viewUrl : resource.downloadUrl;
+  const previewUrl = needsResolution ? viewUrl : resource.previewUrl;
 
   if (!lecture) {
     return (
@@ -51,10 +68,10 @@ export default function PdfViewer({ lecture, doctorName, isSplitView, onToggleSp
             </button>
           )}
 
-          {resource.viewUrl && (
+          {viewUrl && (
             <>
               <a 
-                href={resource.viewUrl}
+                href={viewUrl}
                 target="_blank" 
                 rel="noreferrer"
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pink-50 text-pink-600 hover:bg-pink-100 text-xs font-semibold border border-pink-200 transition-colors"
@@ -65,7 +82,7 @@ export default function PdfViewer({ lecture, doctorName, isSplitView, onToggleSp
               </a>
 
               <a 
-                href={resource.downloadUrl}
+                href={downloadUrl}
                 target="_blank"
                 rel="noreferrer"
                 download
@@ -90,9 +107,9 @@ export default function PdfViewer({ lecture, doctorName, isSplitView, onToggleSp
 
       {/* PDF Frame / Content */}
       <div className="pdf-frame relative rounded-2xl overflow-hidden bg-slate-100 border border-pink-100">
-        {resource.previewUrl ? (
+        {previewUrl ? (
           <iframe 
-            src={resource.previewUrl}
+            src={previewUrl}
             title={lecture.title}
             className="w-full h-full border-0"
           />
@@ -100,11 +117,12 @@ export default function PdfViewer({ lecture, doctorName, isSplitView, onToggleSp
           <div className="flex flex-col items-center justify-center h-full p-4 sm:p-8 text-center">
             <FileText className="w-16 h-16 text-pink-300 mb-3" />
             <h4 className="text-base font-bold text-slate-700 mb-1">
-              الملف جاهز للإضافة من لوحة تحكم طارق
+              {needsResolution ? (fileError || 'جاري فتح الملف…') : 'الملف جاهز للإضافة من لوحة تحكم طارق'}
             </h4>
             <p className="text-xs text-slate-400 max-w-sm mb-4">
-              الباشمهندس طارق يقدر يرفع ملف الـ PDF الخاص بهذه المحاضرة مباشرة من لوحة التحكم السرية لتظهر هنا فوراً.
+              {needsResolution ? 'الملف المحفوظ محتاج اتصال بالإنترنت.' : 'الباشمهندس طارق يقدر يرفع ملف الـ PDF الخاص بهذه المحاضرة مباشرة من لوحة التحكم السرية لتظهر هنا فوراً.'}
             </p>
+            {fileError && <button className="rounded-xl bg-pink-100 px-4 py-2 text-pink-700" onClick={() => setRetry(value => value + 1)}>إعادة المحاولة</button>}
           </div>
         )}
       </div>

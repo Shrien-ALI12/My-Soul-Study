@@ -33,6 +33,7 @@ import { initSessionTracker, setVisitorIdentity, getVisitorIdentity } from './se
 import { getPreferredTheme, applyTheme } from './services/themeService.js';
 import { isAnnouncementSeen, markAnnouncementAsSeen } from './services/announcementService.js';
 import { loadActiveExamSession } from './services/examProgressService.js';
+import { clearPushKind } from './services/pushNotifications.js';
 
 const STORAGE_KEY_COURSES = "shery_study_doctors_v2";
 const LEGACY_STORAGE_KEY_COURSES = "shery_study_doctors_v1";
@@ -154,6 +155,7 @@ export default function App() {
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isContactOpen, setIsContactOpen] = useState(false);
   const [isMessagesOpen, setIsMessagesOpen] = useState(false);
+  useEffect(() => { if (isRewardsOpen) void clearPushKind('rewards'); }, [isRewardsOpen]);
   const [announcement] = useCloudState('announcement', () => {
     try { return JSON.parse(localStorage.getItem('shery_cached_announcement_v1') || 'null'); } catch { return null; }
   }, { legacyKeys: ['shery_cached_announcement_v1'], adminOnly: true });
@@ -181,6 +183,31 @@ export default function App() {
   const [activeLecture, setActiveLecture] = useState(null);
   const hasAutoResumedExamRef = useRef(false);
 
+  useEffect(() => {
+    const back = event => {
+      // Click the existing close control so nested screens keep their own
+      // confirmation and save behavior.
+      const panels = [...document.querySelectorAll('.modal-backdrop, [role="dialog"][aria-modal="true"]')]
+        .filter(panel => panel.getClientRects().length)
+        .sort((a, b) => (Number(getComputedStyle(a.closest('.modal-backdrop') || a).zIndex) || 0) -
+          (Number(getComputedStyle(b.closest('.modal-backdrop') || b).zIndex) || 0));
+      const panel = panels.at(-1);
+      if (panel) {
+        const close = panel.querySelector('.modal-close, button[aria-label^="إغلاق"], button[title^="إغلاق"]');
+        if (close) { event.preventDefault(); close.click(); }
+        return;
+      }
+      if (isChatbotOpen) {
+        event.preventDefault(); setIsChatbotOpen(false); setIsSplitView(false);
+      } else if (selectedCourse) {
+        event.preventDefault(); setSelectedCourse(null); setActiveLecture(null);
+        setIsSplitView(false); setAutoOpenExam(false);
+      }
+    };
+    window.addEventListener('shery:android-back', back);
+    return () => window.removeEventListener('shery:android-back', back);
+  }, [selectedCourse, isChatbotOpen]);
+
   // Restore any interrupted exam session automatically after unlock/reload
   useEffect(() => {
     if (isGateOpen || hasAutoResumedExamRef.current || selectedCourse) return;
@@ -196,6 +223,22 @@ export default function App() {
   }, [isGateOpen, courses, selectedCourse]);
 
   // Check for smart platform announcement when gate is unlocked
+  useEffect(() => {
+    const openNotification = () => {
+      if (isGateOpen) return;
+      const kind = sessionStorage.getItem('toty_pending_notification');
+      if (!kind) return;
+      sessionStorage.removeItem('toty_pending_notification');
+      if (kind === 'messages') setIsMessagesOpen(true);
+      else if (kind === 'announcement') setIsAnnouncementOpen(true);
+      else if (kind === 'voices') setIsVoiceNotesOpen(true);
+      else if (kind === 'rewards') setIsRewardsOpen(true);
+    };
+    window.addEventListener('shery:notification-open', openNotification);
+    openNotification();
+    return () => window.removeEventListener('shery:notification-open', openNotification);
+  }, [isGateOpen]);
+
   useEffect(() => {
     if (isGateOpen) return;
     const url = new URL(window.location.href);

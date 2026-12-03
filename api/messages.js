@@ -4,6 +4,7 @@ import { getPool, transaction } from '../server/database.js';
 import { appendAudit } from '../server/audit.js';
 import { saveDirectMessage, deliverDirectMessageEmail, messageFields } from '../server/directMessages.js';
 import { directMessageEmailConfigured } from '../server/directMessageEmail.js';
+import { dispatchPush } from '../server/push.js';
 
 const sequence = value => /^\d{1,19}$/.test(value || '') && BigInt(value) <= 9223372036854775807n;
 export default api(async (req, res) => {
@@ -43,6 +44,7 @@ export default api(async (req, res) => {
     const existing = (await db.query('SELECT sender_role FROM direct_messages WHERE id=$1', [body.id])).rows[0];
     if (!existing) fail('الرسالة غير موجودة.', 404);
   } else await saveDirectMessage(req, visitor, body);
+  dispatchPush();
   const message = await deliverDirectMessageEmail(body.id, req, visitor);
   return res.status(200).json({ success: true, message });
 });

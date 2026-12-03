@@ -2,6 +2,7 @@ import { getPool, transaction } from './database.js';
 import { appendAudit } from './audit.js';
 import { fail } from './http.js';
 import { sendDirectMessageEmail } from './directMessageEmail.js';
+import { queuePush } from './push.js';
 
 export const messageFields = 'id,sequence::text,sender_role,body,created_at,read_at,email_status';
 export async function saveDirectMessage(req, visitor, body) {
@@ -17,6 +18,9 @@ export async function saveDirectMessage(req, visitor, body) {
       return existing;
     }
     const message = saved.rows[0];
+    await queuePush(db, { id: `message:${message.id}`, role: visitor.role === 'tarek' ? 'shery' : 'tarek',
+      title: visitor.role === 'tarek' ? 'رسالة من طارق 💌' : 'رسالة من شيرين 💌',
+      body: 'وصلك رسالة جديدة. افتح Toty لقراءتها.', kind: 'messages' });
     await appendAudit(db, req, visitor, { id: `direct-${body.id}`, type: 'direct_message', action: 'direct_message_sent', details: { messageId: message.id, message: text, recipient: visitor.role === 'shery' ? 'tarek' : 'shery' } });
     return message;
   });

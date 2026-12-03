@@ -1,0 +1,12 @@
+{
+  "appId": "app.shery.studyhub",
+  "appName": "Toty❤️😘",
+  "webDir": "dist",
+  "loggingBehavior": "none",
+  "server": { "androidScheme": "https", "cleartext": false },
+  "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true },
+    "PushNotifications": { "presentationOptions": ["alert", "sound"] }
+  }
+}

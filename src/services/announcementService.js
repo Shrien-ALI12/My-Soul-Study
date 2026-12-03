@@ -1,4 +1,5 @@
 import { apiRequest } from './cloudStore.js';
+import { clearPushKind } from './pushNotifications.js';
 const SEEN_KEY = 'shery_seen_announcement_id_v1';
 const CACHE_KEY = 'shery_cached_announcement_v1';
 
@@ -20,4 +21,4 @@ export async function publishAnnouncementToServer({ headline, message, badge }) 
   return { ...result, announcement };
 }
 export function isAnnouncementSeen(id) { try { return !id || localStorage.getItem(SEEN_KEY) === String(id); } catch { return false; } }
-export function markAnnouncementAsSeen(id) { try { if (id) localStorage.setItem(SEEN_KEY, String(id)); } catch {} }
+export function markAnnouncementAsSeen(id) { try { if (id) localStorage.setItem(SEEN_KEY, String(id)); } catch {} void clearPushKind('announcement'); }

@@ -4,6 +4,7 @@ import { requireVisitor, permit } from '../server/auth.js';
 import { getPool, transaction } from '../server/database.js';
 import { appendAudit } from '../server/audit.js';
 import { audioType, MAX_AUDIO_BYTES, objectInfo, playbackUrl, uploadUrl, deleteStoredObject } from '../server/storage.js';
+import { queuePush, dispatchPush } from '../server/push.js';
 
 function metadata(note) {
   if (!note || typeof note.title !== 'string' || !note.title.trim() || note.title.length > 200) fail('اكتب عنواناً للتسجيل بحد أقصى ٢٠٠ حرف.');
@@ -58,8 +59,11 @@ export default api(async (req, res) => {
       const result = await db.query('INSERT INTO voice_notes(id,metadata,object_key) VALUES($1,$2::jsonb,$3) ON CONFLICT(id) DO NOTHING RETURNING id,metadata,object_key', [upload.note_id, JSON.stringify(note), upload.object_key]);
       await db.query('UPDATE study_uploads SET completed_at=now() WHERE id=$1', [upload.id]);
       if (result.rowCount) await appendAudit(db, req, visitor, { action: 'voice_note_published', details: { noteId: upload.note_id, title: note.title, bytes: upload.byte_size } });
+      if (result.rowCount) await queuePush(db, { id: `voice:${upload.note_id}`, role: 'shery', kind: 'voices',
+        title: 'فويس جديد من طارق 🎙️', body: 'فيه رسالة صوتية جديدة ليكي في Toty.' });
       return result.rows[0] || (await db.query('SELECT id,metadata,object_key,deleted_at FROM voice_notes WHERE id=$1', [upload.note_id])).rows[0];
     });
+    dispatchPush();
     return res.status(200).json({ success: true, note: saved.deleted_at ? null : publicNote(saved) });
   }
   if (body.action === 'link') {
@@ -70,8 +74,11 @@ export default api(async (req, res) => {
     const saved = await transaction(async db => {
       const result = await db.query('INSERT INTO voice_notes(id,metadata) VALUES($1,$2::jsonb) ON CONFLICT(id) DO NOTHING RETURNING id,metadata,object_key', [id, JSON.stringify({ ...note, audioUrl: url.href })]);
       if (result.rowCount) await appendAudit(db, req, visitor, { action: 'voice_note_linked', details: { noteId: id, title: note.title } });
+      if (result.rowCount) await queuePush(db, { id: `voice:${id}`, role: 'shery', kind: 'voices',
+        title: 'فويس جديد من طارق 🎙️', body: 'فيه رسالة صوتية جديدة ليكي في Toty.' });
       return result.rows[0] || (await db.query('SELECT * FROM voice_notes WHERE id=$1', [id])).rows[0];
     });
+    dispatchPush();
     return res.status(200).json({ success: true, note: saved.deleted_at ? null : publicNote(saved) });
   }
   if (body.action === 'delete') {

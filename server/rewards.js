@@ -4,6 +4,7 @@ import { fail } from './http.js';
 import { INITIAL_REWARDS, mergeRewards, POINT_SOURCES, POINTS_CYCLE_MS } from '../src/data/rewardsData.js';
 import { WHEEL_PRIZES } from '../src/data/entertainmentData.js';
 import { sendRewardEmail, rewardMailConfigured } from './rewardEmail.js';
+import { queuePush } from './push.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const publicClaim = row => ({ ...row.receipt, emailStatus: row.email_status });
@@ -92,6 +93,8 @@ export async function rewardAction(req, visitor, body) {
       return count > 0 ? { ...item, claimed: true, claimCount: count } : item;
     });
     await appendAudit(db, req, visitor, { id: body.id, type: 'points', action: 'reward_claimed', details: receipt });
+    await queuePush(db, { id: `reward:${body.id}`, role: visitor.role === 'shery' ? 'tarek' : 'shery', kind: 'rewards',
+      title: 'مكافأة جديدة في Toty 🎁', body: 'اتسجل استلام مكافأة جديدة. افتح التطبيق لمراجعتها.' });
     return { claim: { ...receipt, emailStatus: 'pending' }, documents: await documents() };
   });
 }

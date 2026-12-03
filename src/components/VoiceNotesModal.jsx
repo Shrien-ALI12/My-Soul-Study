@@ -1,4 +1,6 @@
 import { trackActivity } from '../services/auditService.js';
+import { resolveMediaUrl } from '../services/apiTransport.js';
+import { clearPushKind } from '../services/pushNotifications.js';
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Mic, Play, Pause, Heart, Sparkles, Volume2, RotateCcw, Clock } from 'lucide-react';
 
@@ -7,16 +9,18 @@ export default function VoiceNotesModal({ isOpen, onClose, voiceNotes = [] }) {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
   const audioRef = useRef(null);
+  const playAttempt = useRef(0);
 
   useEffect(() => {
-    if (isOpen) window.dispatchEvent(new Event('shery:voices-refresh'));
+    if (isOpen) { window.dispatchEvent(new Event('shery:voices-refresh')); void clearPushKind('voices'); }
     else { audioRef.current?.pause(); setPlayingId(null); setProgress(0); setError(''); }
-    return () => { audioRef.current?.pause(); };
+    return () => { playAttempt.current++; audioRef.current?.pause(); };
   }, [isOpen]);
 
   if (!isOpen) return null;
 
   const handlePlayPause = async note => {
+    const attempt = ++playAttempt.current;
     const audio = audioRef.current;
     if (!audio) return;
     setError('');
@@ -24,13 +28,19 @@ export default function VoiceNotesModal({ isOpen, onClose, voiceNotes = [] }) {
       audio.pause(); setPlayingId(null); return;
     }
     if (!note.audioUrl) { setError('ملف التسجيل مش متاح حالياً.'); return; }
-    if (audio.dataset.noteId !== note.id) {
-      audio.pause(); audio.src = note.audioUrl; audio.dataset.noteId = note.id; setProgress(0);
-    }
     try {
+      const url = await resolveMediaUrl(note.audioUrl);
+      if (attempt !== playAttempt.current) return;
+      if (audio.dataset.noteId !== note.id || audio.src !== url) {
+        const sameNote = audio.dataset.noteId === note.id;
+        const position = sameNote ? audio.currentTime : 0;
+        audio.pause(); audio.src = url; audio.dataset.noteId = note.id;
+        if (position) audio.currentTime = position;
+        if (!sameNote) setProgress(0);
+      }
       await audio.play(); setPlayingId(note.id);
       trackActivity('action', { action: 'voice_note_played', noteId: note.id, title: note.title });
-    } catch { setPlayingId(null); setError('تعذر تشغيل الفويس. راجعي الاتصال وحاولي مرة تانية.'); }
+    } catch { if (attempt === playAttempt.current) { setPlayingId(null); setError('تعذر تشغيل الفويس. راجعي الاتصال وحاولي مرة تانية.'); } }
   };
 
   return (

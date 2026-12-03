@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MessageCircleHeart, Send, X, Mail, Check, CheckCheck, RefreshCw, Phone } from 'lucide-react';
 import { apiRequest } from '../services/apiClient.js';
+import { clearPushKind } from '../services/pushNotifications.js';
 
 const time = value => new Date(value).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo', dateStyle: 'short', timeStyle: 'short' });
 const key = role => `shery_direct_message_draft_${role}_v1`;
@@ -41,6 +42,7 @@ export default function DirectMessages({ visible, isOpen, onOpen, onClose, onOpe
       if (version !== generation.current) return;
       identity(data.role);
       setUnread(data.unread); setEmailConfigured(data.emailConfigured);
+      if (data.unread === 0) void clearPushKind('messages');
       if (data.messages) {
         setMessages(previous => merge(previous, data.messages, data.states));
         if ('before' in data) setBefore(data.before);
@@ -49,6 +51,7 @@ export default function DirectMessages({ visible, isOpen, onOpen, onClose, onOpe
         if (opened && openRef.current && document.visibilityState === 'visible' && !older && last.current && (data.unread > 0 || readThrough.current !== last.current)) {
           const read = await apiRequest('/api/messages', { action: 'read', through: last.current });
           readThrough.current = last.current; setUnread(Math.max(0, data.unread - read.count));
+          if (data.unread <= read.count) void clearPushKind('messages');
         }
       }
       setLoadError('');

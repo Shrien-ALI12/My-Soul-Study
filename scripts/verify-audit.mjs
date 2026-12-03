@@ -7,6 +7,7 @@ import { describeAuditEvent, conversationText } from '../src/services/auditPrese
 const env = loadEnv('test', process.cwd(), '');
 if (!env.STUDY_TEST_BRANCH_ID || env.DATABASE_URL === loadEnv('development', process.cwd(), '').DATABASE_URL) throw Error('Use an isolated .env.test.local database.');
 Object.assign(process.env, env);
+delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
 const [{ default: session }, { default: audit }, { getPool }] = await Promise.all([import('../api/session.js'), import('../api/audit.js'), import('../server/database.js')]);
 const pool = getPool(), marker = randomUUID();
 async function call(method, url, body, cookie = '', handler = audit) {

@@ -6,6 +6,7 @@ import { mergeChanges, mergeImported } from '../src/services/dataMerge.js';
 const env = loadEnv('test', process.cwd(), '');
 if (!env.STUDY_TEST_BRANCH_ID || env.DATABASE_URL === loadEnv('development', process.cwd(), '').DATABASE_URL) throw Error('An isolated .env.test.local verification branch is required.');
 Object.assign(process.env, env);
+delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
 const [{ default: session }, { default: audit }, { default: documents }, { default: voices }, { default: files }, { getPool }, { storageClient, bucketName }, { DeleteObjectCommand }] = await Promise.all([
   import('../api/session.js'), import('../api/audit.js'), import('../api/study-data.js'), import('../api/voice-notes.js'), import('../api/files.js'),
   import('../server/database.js'), import('../server/storage.js'), import('@aws-sdk/client-s3')

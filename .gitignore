@@ -13,6 +13,12 @@ dist
 dist-ssr
 *.local
 tmp/
+artifacts/
+*.jks
+*.keystore
+android/signing.properties
+android/app/google-services.json
+*firebase-adminsdk*.json
 .neon
 
 # Editor directories and files

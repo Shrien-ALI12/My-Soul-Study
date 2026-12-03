@@ -1,4 +1,5 @@
 // Durable audit outbox. Only confirmed database writes leave the queue.
+import { apiFetch } from './apiTransport.js';
 import { beginAuthorization, finishAuthorization, sessionRevision, isCurrentSession, readServerSession, checkRejectedSession, requireFreshLogin } from './sessionState.js';
 const QUEUE_KEY = 'shery_audit_outbox_v1';
 const LOG_KEY = 'shery_audit_delivery_v1';
@@ -109,7 +110,7 @@ export async function authorizeVisitor(code, { requireAdmin = false, deviceInfo 
   };
   let response;
   try {
-    response = await fetch('/api/session', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'authorize', code, requireAdmin, deviceInfo, loginEventId }), signal: AbortSignal.timeout(20000) });
+    response = await apiFetch('/api/session', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'authorize', code, requireAdmin, deviceInfo, loginEventId }), signal: AbortSignal.timeout(20000) });
   } catch {
     finishAuthorization(attempt);
     throw new Error('تعذر الاتصال للتحقق من الدخول؛ راجع الاتصال وحاول مرة أخرى.');
@@ -173,7 +174,7 @@ export function flushAuditQueue({ keepalive = false, force = false } = {}) {
   for (const event of batch) inFlightIds.add(event.id);
   const requestPromise = (async () => {
     try {
-      const response = await fetch('/api/audit', { method: 'POST', credentials: 'same-origin', keepalive, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events: batch }), signal: AbortSignal.timeout(20000) });
+      const response = await apiFetch('/api/audit', { method: 'POST', credentials: 'same-origin', keepalive, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events: batch }), signal: AbortSignal.timeout(20000) });
       const result = await response.json().catch(() => ({}));
       if (response.status === 401 && isCurrentSession(revision)) {
         setAuthState('pending');

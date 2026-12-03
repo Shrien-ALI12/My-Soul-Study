@@ -9,6 +9,7 @@ import { askGemini } from '../services/geminiService.js';
 import { trackActivity } from '../services/auditService.js';
 import { logChatbotQuestion } from '../services/activityTracker.js';
 import FormattedMessage from './FormattedMessage.jsx';
+import SharedImage from './SharedImage.jsx';
 
 export const MODES_INFO = {
   balanced: {
@@ -557,7 +558,7 @@ export default function ChatbotDrawer({
                 >
                   {/* Attached user image if any */}
                   {msg.imagePreview && (
-                    <img 
+                    <SharedImage
                       src={msg.imagePreview} 
                       alt="مرفق السؤال" 
                       className="rounded-xl max-h-48 w-auto mb-2 border border-white/40 shadow-xs object-cover" 

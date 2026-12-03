@@ -16,6 +16,8 @@ export default function FocusTimerModal({ isOpen, onClose, onEarnPoints }) {
   const [ambientSound, setAmbientSound] = useState('none'); // 'none' | 'rain' | 'waves' | 'cafe'
   const [volume, setVolume] = useState(0.4);
   const [sessionFinished, setSessionFinished] = useState(false);
+  const deadlineRef = useRef(null);
+  const finishedRef = useRef(false);
 
   // Web Audio Context for offline sound generation
   const audioCtxRef = useRef(null);
@@ -24,6 +26,8 @@ export default function FocusTimerModal({ isOpen, onClose, onEarnPoints }) {
 
   // Initialize or update timer when mode changes
   useEffect(() => {
+    deadlineRef.current = null;
+    finishedRef.current = false;
     setTimeLeft(TIMER_MODES[mode].time);
     setIsRunning(false);
     setSessionFinished(false);
@@ -31,12 +35,23 @@ export default function FocusTimerModal({ isOpen, onClose, onEarnPoints }) {
 
   // Timer countdown tick
   useEffect(() => {
-    let interval = null;
-    if (isRunning && timeLeft > 0) {
-      interval = setInterval(() => {
-        setTimeLeft((prev) => prev - 1);
-      }, 1000);
-    } else if (timeLeft === 0 && isRunning) {
+    if (!isRunning) return;
+    const tick = () => setTimeLeft(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000)));
+    tick();
+    const interval = setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('shery:resume', tick);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('shery:resume', tick);
+    };
+  }, [isRunning]);
+
+  useEffect(() => {
+    if (timeLeft === 0 && isRunning && !finishedRef.current) {
+      finishedRef.current = true;
+      deadlineRef.current = null;
       setIsRunning(false);
       setSessionFinished(true);
       trackActivity('action', { action: 'timer_completed', mode, durationSeconds: TIMER_MODES[mode].time }, { immediate: true });
@@ -46,8 +61,32 @@ export default function FocusTimerModal({ isOpen, onClose, onEarnPoints }) {
       if (onEarnPoints) onEarnPoints(TIMER_MODES[mode].points, mode, { title: TIMER_MODES[mode].label });
     }
 
-    return () => clearInterval(interval);
   }, [isRunning, timeLeft]);
+
+  const resetTimer = () => {
+    deadlineRef.current = null;
+    finishedRef.current = false;
+    setIsRunning(false);
+    setSessionFinished(false);
+    setTimeLeft(TIMER_MODES[mode].time);
+  };
+
+  const toggleTimer = () => {
+    if (isRunning) {
+      const remaining = Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000));
+      setTimeLeft(remaining);
+      if (!remaining) return;
+      deadlineRef.current = null;
+      setIsRunning(false);
+    } else {
+      const remaining = timeLeft || TIMER_MODES[mode].time;
+      deadlineRef.current = Date.now() + remaining * 1000;
+      finishedRef.current = false;
+      setSessionFinished(false);
+      setTimeLeft(remaining);
+      setIsRunning(true);
+    }
+  };
 
   // Ambient sound synthesis using Web Audio API
   useEffect(() => {
@@ -277,7 +316,7 @@ export default function FocusTimerModal({ isOpen, onClose, onEarnPoints }) {
         {/* Action Controls */}
         <div className="flex flex-wrap items-center justify-center gap-3 mb-6">
           <button
-            onClick={() => { trackActivity('action', { action: 'timer_reset', mode, remainingSeconds: timeLeft });setTimeLeft(TIMER_MODES[mode].time); }}
+            onClick={() => { trackActivity('action', { action: 'timer_reset', mode, remainingSeconds: timeLeft });resetTimer(); }}
             className="p-3 rounded-2xl bg-pink-50 hover:bg-pink-100 text-slate-600 hover:text-pink-600 transition-colors cursor-pointer"
             title="إعادة التايمر"
           >
@@ -285,7 +324,7 @@ export default function FocusTimerModal({ isOpen, onClose, onEarnPoints }) {
           </button>
 
           <button
-            onClick={() => { trackActivity('action', { action: isRunning ? 'timer_paused' : 'timer_started', mode, remainingSeconds: timeLeft });setIsRunning(!isRunning); }}
+            onClick={() => { trackActivity('action', { action: isRunning ? 'timer_paused' : 'timer_started', mode, remainingSeconds: timeLeft });toggleTimer(); }}
             className="py-3 px-4 sm:px-8 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-400 hover:from-pink-600 hover:to-rose-500 text-white font-bold text-sm sm:text-base shadow-md shadow-pink-200 transition-all hover:scale-105 flex items-center justify-center gap-2 cursor-pointer"
           >
             {isRunning ? (

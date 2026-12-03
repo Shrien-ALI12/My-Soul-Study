@@ -4,6 +4,7 @@ import { getPool, transaction } from '../server/database.js';
 import { appendAudit, describeChanges } from '../server/audit.js';
 import { mergeImported, deletedPaths } from '../src/services/dataMerge.js';
 import { mergeRewards } from '../src/data/rewardsData.js';
+import { queuePush, dispatchPush } from '../server/push.js';
 
 const KEYS = new Set(['courses', 'notes', 'rewards', 'progress', 'schedule', 'chat', 'email-config', 'email-logs', 'preferences', 'announcement']);
 const ADMIN_KEYS = new Set(['courses', 'email-config', 'email-logs', 'announcement']);
@@ -63,8 +64,13 @@ export default api(async (req, res) => {
     const saved = await db.query(`INSERT INTO study_documents(key,value,tombstones) VALUES($1,$2::jsonb,$3::jsonb)
       ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value, tombstones=EXCLUDED.tombstones, revision=study_documents.revision+1, updated_at=now() RETURNING value,revision`, [key, JSON.stringify(value), JSON.stringify(tombstones)]);
     await appendAudit(db, req, visitor, { action: body.action === 'migrate' ? 'data_imported' : 'data_saved', details: { document: key, revision: saved.rows[0].revision, ...describeChanges(current?.value, value) } });
+    if (key === 'announcement' && body.action === 'save' && value?.id && value.id !== current?.value?.id) {
+      await queuePush(db, { id: `announcement:${value.id}`, role: 'shery', kind: 'announcement',
+        title: 'تنبيه جديد من طارق 🌸', body: 'فيه تنبيه جديد ليكي في Toty.' });
+    }
     return { document: saved.rows[0], migrated: body.action === 'migrate' };
   });
+  if (!result.conflict) dispatchPush();
   return res.status(result.conflict ? 409 : 200).json({ success: !result.conflict, ...result });
 });
 

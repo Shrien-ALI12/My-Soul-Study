@@ -1,3 +1,5 @@
+import { apiFetch } from './apiTransport.js';
+
 let revision = 0;
 let authorizing = false;
 let renewal;
@@ -14,7 +16,7 @@ export function finishAuthorization(attempt) {
 export async function readServerSession() {
   let response;
   try {
-    response = await fetch('/api/session', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(10000) });
+    response = await apiFetch('/api/session', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(10000) });
   } catch { throw Error('تعذر الاتصال بخدمة الدخول. راجع الاتصال وحاول مرة أخرى.'); }
   const data = await response.json().catch(() => null);
   if (!response.ok || typeof data?.sessionAuthenticated !== 'boolean' || (data.sessionAuthenticated && (!data.visitor?.id || !['tarek', 'shery'].includes(data.visitor.role)))) {

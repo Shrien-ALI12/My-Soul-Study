@@ -2,6 +2,7 @@ import { api, parseBody, fail } from '../server/http.js';
 import { requireVisitor } from '../server/auth.js';
 import { getPool } from '../server/database.js';
 import { rewardAction, deliverRewardEmail, publicClaim, rewardMailConfigured } from '../server/rewards.js';
+import { dispatchPush } from '../server/push.js';
 
 export default api(async (req, res) => {
   const visitor = requireVisitor(req);
@@ -18,6 +19,7 @@ export default api(async (req, res) => {
     return res.status(200).json({ emailStatus });
   }
   const result = await rewardAction(req, visitor, body);
+  dispatchPush();
   if (result.claim) result.claim.emailStatus = await deliverRewardEmail(result.claim.id, req, visitor);
   return res.status(200).json({ success: true, ...result });
 });
