@@ -11,13 +11,23 @@ import { getFileResource } from '../services/fileResources.js';
 import { getFileStudy } from '../services/catalogService.js';
 import { StudyRoadmap, StudySections } from './StudyRoadmap.jsx';
 import FileStudyPlan from './FileStudyPlan.jsx';
+import { loadActiveExamSession } from '../services/examProgressService.js';
 
-export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbot, isSplitView, onToggleSplitView, onLectureChange, autoOpenExam = false }) {
+export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbot, isSplitView, onToggleSplitView, onLectureChange, autoOpenExam = false, onExamClose }) {
   const files = course.lectures || [];
-  const [selectedId, setSelectedId] = useState(files[0]?.id || null);
+  const savedExamForDoctor = (() => {
+    const saved = loadActiveExamSession();
+    return saved && saved.doctorId === course.id ? saved : null;
+  })();
+  const [selectedId, setSelectedId] = useState(() => {
+    if (savedExamForDoctor?.lectureId && files.some(f => f.id === savedExamForDoctor.lectureId)) {
+      return savedExamForDoctor.lectureId;
+    }
+    return files[0]?.id || null;
+  });
   const [activeTab, setActiveTab] = useState('file');
-  const [isExamOpen, setIsExamOpen] = useState(Boolean(autoOpenExam));
-  const [examQuestionType, setExamQuestionType] = useState('mcq');
+  const [isExamOpen, setIsExamOpen] = useState(Boolean(autoOpenExam || savedExamForDoctor));
+  const [examQuestionType, setExamQuestionType] = useState(savedExamForDoctor?.questionType || 'mcq');
   const [isEssayExamOpen, setIsEssayExamOpen] = useState(false);
 
   useEffect(() => {
@@ -291,7 +301,10 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
 
       {isExamOpen && <DoctorExamModal
         isOpen={isExamOpen}
-        onClose={() => setIsExamOpen(false)}
+        onClose={() => {
+          setIsExamOpen(false);
+          onExamClose?.();
+        }}
         doctor={course}
         initialQuestionType={examQuestionType}
         initialLectureId={selectedFile?.id || 'all'}

@@ -10,6 +10,7 @@ import { gradeEssayAnswer } from '../services/essayGradingService.js';
 import { sendAutomaticExamReport } from '../services/emailService.js';
 import { notifyExamCompleted, trackActivity } from '../services/auditService.js';
 import ChemicalDiagram from './ChemicalDiagram.jsx';
+import { updateActiveExamEssayProgress } from '../services/examProgressService.js';
 
 export default function DoctorEssayExamModal({ 
   isOpen, 
@@ -17,6 +18,7 @@ export default function DoctorEssayExamModal({
   questions: passedQuestions = null,
   title = '',
   doctor = null,
+  initialProgress = null,
   onEarnPoints, 
   onAskChatbot 
 }) {
@@ -26,7 +28,10 @@ export default function DoctorEssayExamModal({
   const questions = passedQuestions ?? (isHany ? HANY_STEREO_ESSAY_QUESTIONS : []);
   if (questions.length === 0) return null;
 
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentIndex, setCurrentIndex] = useState(() => {
+    const saved = Number(initialProgress?.currentIndex);
+    return Number.isInteger(saved) && saved >= 0 && saved < questions.length ? saved : 0;
+  });
 
   // Safety check on index
   useEffect(() => {
@@ -39,11 +44,31 @@ export default function DoctorEssayExamModal({
   const questionKey = currentQ?.uniqueKey || currentQ?.question_number || (currentIndex + 1);
 
   // User input states per question: { [key]: { text: string, imageBase64: string, imageMime: string, imageName: string } }
-  const [userSubmissions, setUserSubmissions] = useState({});
+  const [userSubmissions, setUserSubmissions] = useState(() => initialProgress?.userSubmissions || {});
   // Evaluation results per question: { [key]: { awardedMarks, percentage, pointsBreakdown, tarekFeedback, strengths, improvements } }
-  const [evaluations, setEvaluations] = useState({});
+  const [evaluations, setEvaluations] = useState(() => initialProgress?.evaluations || {});
   // Input mode: 'camera' | 'text'
-  const [inputMode, setInputMode] = useState('camera');
+  const [inputMode, setInputMode] = useState(() => (initialProgress?.inputMode === 'text' ? 'text' : 'camera'));
+
+  // Persist essay exam progress continuously so returning from camera/background keeps exact question & drafts
+  useEffect(() => {
+    const persist = () => {
+      updateActiveExamEssayProgress(doctor?.id, {
+        currentIndex,
+        inputMode,
+        userSubmissions,
+        evaluations
+      });
+    };
+    persist();
+    const onHide = () => { if (document.visibilityState === 'hidden') persist(); };
+    window.addEventListener('pagehide', persist);
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      window.removeEventListener('pagehide', persist);
+      document.removeEventListener('visibilitychange', onHide);
+    };
+  }, [doctor?.id, currentIndex, inputMode, userSubmissions, evaluations]);
   // Loading state
   const [isGrading, setIsGrading] = useState(false);
   const [gradeError, setGradeError] = useState(null);

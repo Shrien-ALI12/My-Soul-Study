@@ -12,6 +12,7 @@ import { sendAutomaticExamReport } from '../services/emailService.js';
 import { notifyExamCompleted, trackActivity } from '../services/auditService.js';
 import FormattedMessage from './FormattedMessage.jsx';
 import DoctorEssayExamModal from './DoctorEssayExamModal.jsx';
+import { loadActiveExamSession, saveActiveExamSession, clearActiveExamSession } from '../services/examProgressService.js';
 
 export default function DoctorExamModal({ 
   isOpen, 
@@ -25,25 +26,6 @@ export default function DoctorExamModal({
   if (!isOpen || !doctor) return null;
 
   const lectures = doctor.lectures || [];
-
-  // Question Type: 'mcq' | 'essay'
-  const [questionType, setQuestionType] = useState(initialQuestionType || 'mcq');
-  // Exam Configuration State
-  const reportSentRef = useRef(false);
-  const [examState, setExamState] = useState('config'); // 'config' | 'running' | 'result'
-  const [selectedLectureScope, setSelectedLectureScope] = useState(initialLectureId || 'all'); // 'all' or lecture.id
-  const [examMode, setExamMode] = useState('practice'); // 'practice' (instant feedback) | 'real' (grade at end)
-  const [questionCountChoice, setQuestionCountChoice] = useState('all'); // 5, 10, 20, 30, 50, 'all'
-  const [enableTimer, setEnableTimer] = useState(false);
-
-  // Sync props when opening
-  useEffect(() => {
-    if (isOpen) {
-      if (initialQuestionType) setQuestionType(initialQuestionType);
-      if (initialLectureId) setSelectedLectureScope(initialLectureId);
-      setExamState('config');
-    }
-  }, [isOpen, initialQuestionType, initialLectureId]);
 
   // Gather all available MCQ questions across doctor's lectures
   const allDoctorQuestions = useMemo(() => {
@@ -94,6 +76,37 @@ export default function DoctorExamModal({
     return list;
   }, [doctor, lectures]);
 
+  // Restore any interrupted exam session for this doctor so switching apps/reloading returns to the exact question
+  const restoredSession = useMemo(() => {
+    const saved = loadActiveExamSession();
+    if (!saved || saved.doctorId !== doctor.id || saved.examState !== 'running') return null;
+    const pool = saved.questionType === 'essay' ? allDoctorEssayQuestions : allDoctorQuestions;
+    const byKey = new Map(pool.map(q => [q.uniqueKey, q]));
+    const keys = Array.isArray(saved.questionKeys) ? saved.questionKeys : [];
+    const questions = keys.map(k => byKey.get(k)).filter(Boolean);
+    if (questions.length === 0) return null;
+    const safeIndex = Math.min(Math.max(0, Number(saved.currentIndex) || 0), questions.length - 1);
+    return { ...saved, questions, currentIndex: safeIndex };
+  }, [doctor.id, allDoctorQuestions, allDoctorEssayQuestions]);
+
+  // Question Type: 'mcq' | 'essay'
+  const [questionType, setQuestionType] = useState(() => restoredSession?.questionType || initialQuestionType || 'mcq');
+  // Exam Configuration State
+  const reportSentRef = useRef(false);
+  const [examState, setExamState] = useState(() => (restoredSession ? 'running' : 'config')); // 'config' | 'running' | 'result'
+  const [selectedLectureScope, setSelectedLectureScope] = useState(() => restoredSession?.selectedLectureScope || initialLectureId || 'all'); // 'all' or lecture.id
+  const [examMode, setExamMode] = useState(() => restoredSession?.examMode || 'practice'); // 'practice' (instant feedback) | 'real' (grade at end)
+  const [questionCountChoice, setQuestionCountChoice] = useState(() => restoredSession?.questionCountChoice || 'all'); // 5, 10, 20, 30, 50, 'all'
+  const [enableTimer, setEnableTimer] = useState(() => Boolean(restoredSession?.enableTimer));
+
+  // Sync props only when sitting on config screen (never interrupt a running exam)
+  useEffect(() => {
+    if (isOpen && examState === 'config') {
+      if (initialQuestionType) setQuestionType(initialQuestionType);
+      if (initialLectureId) setSelectedLectureScope(initialLectureId);
+    }
+  }, [isOpen, initialQuestionType, initialLectureId, examState]);
+
   // Filter available questions based on selected question type & lecture scope
   const availableQuestions = useMemo(() => {
     const pool = questionType === 'essay' ? allDoctorEssayQuestions : allDoctorQuestions;
@@ -104,12 +117,64 @@ export default function DoctorExamModal({
   }, [allDoctorQuestions, allDoctorEssayQuestions, questionType, selectedLectureScope]);
 
   // Runtime State
-  const [activeQuestions, setActiveQuestions] = useState([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState({}); // { [index]: selectedOptionIndex }
-  const [flagged, setFlagged] = useState({}); // { [index]: true }
-  const [instantChecked, setInstantChecked] = useState({}); // { [index]: true } (for practice mode)
-  const [secondsElapsed, setSecondsElapsed] = useState(0);
+  const [activeQuestions, setActiveQuestions] = useState(() => restoredSession?.questions || []);
+  const [currentIndex, setCurrentIndex] = useState(() => restoredSession?.currentIndex || 0);
+  const [answers, setAnswers] = useState(() => restoredSession?.answers || {}); // { [index]: selectedOptionIndex }
+  const [flagged, setFlagged] = useState(() => restoredSession?.flagged || {}); // { [index]: true }
+  const [instantChecked, setInstantChecked] = useState(() => restoredSession?.instantChecked || {}); // { [index]: true } (for practice mode)
+  const [secondsElapsed, setSecondsElapsed] = useState(() => Number(restoredSession?.secondsElapsed) || 0);
+  const [restoredEssayProgress, setRestoredEssayProgress] = useState(() => (restoredSession?.questionType === 'essay' ? restoredSession.essayState : null));
+  const secondsRef = useRef(secondsElapsed);
+  secondsRef.current = secondsElapsed;
+
+  // Persist running exam progress so leaving the browser or reloading resumes on the exact same question
+  useEffect(() => {
+    if (examState !== 'running' || activeQuestions.length === 0) return;
+    const persist = () => {
+      const existing = loadActiveExamSession();
+      saveActiveExamSession({
+        doctorId: doctor.id,
+        lectureId: initialLectureId || selectedLectureScope || 'all',
+        questionType,
+        selectedLectureScope,
+        examMode,
+        questionCountChoice,
+        enableTimer,
+        examState: 'running',
+        questionKeys: activeQuestions.map(q => q.uniqueKey),
+        currentIndex,
+        answers,
+        flagged,
+        instantChecked,
+        secondsElapsed: secondsRef.current,
+        essayState: questionType === 'essay' ? (existing?.doctorId === doctor.id ? existing.essayState : restoredSession?.essayState || null) : null
+      });
+    };
+    persist();
+    const onHide = () => { if (document.visibilityState === 'hidden') persist(); };
+    window.addEventListener('pagehide', persist);
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      window.removeEventListener('pagehide', persist);
+      document.removeEventListener('visibilitychange', onHide);
+    };
+  }, [examState, doctor.id, initialLectureId, questionType, selectedLectureScope, examMode, questionCountChoice, enableTimer, activeQuestions, currentIndex, answers, flagged, instantChecked]);
+
+  // Periodically save timer ticks while running with timer enabled
+  useEffect(() => {
+    if (examState !== 'running' || !enableTimer || questionType !== 'mcq') return;
+    if (secondsElapsed > 0 && secondsElapsed % 5 === 0) {
+      const existing = loadActiveExamSession();
+      if (existing && existing.doctorId === doctor.id) {
+        saveActiveExamSession({ ...existing, secondsElapsed });
+      }
+    }
+  }, [secondsElapsed, examState, enableTimer, questionType, doctor.id]);
+
+  const handleManualClose = () => {
+    clearActiveExamSession();
+    onClose();
+  };
 
   // Timer effect
   useEffect(() => {
@@ -147,6 +212,7 @@ export default function DoctorExamModal({
     setFlagged({});
     setInstantChecked({});
     setSecondsElapsed(0);
+    setRestoredEssayProgress(null);
     reportSentRef.current = false;
     setExamState('running');
   };
@@ -220,6 +286,7 @@ export default function DoctorExamModal({
       colors: ['#ec4899', '#f43f5e', '#a855f7', '#fb7185']
     });
 
+    clearActiveExamSession();
     setExamState('result');
   };
 
@@ -249,12 +316,14 @@ export default function DoctorExamModal({
       <DoctorEssayExamModal
         isOpen={true}
         onClose={() => {
+          clearActiveExamSession();
           setExamState('config');
           onClose();
         }}
         questions={activeQuestions}
         title={selectedLectureScope === 'all' ? `امتحان شامل • ${doctor.nameAr}` : (lectures.find(l => l.id === selectedLectureScope)?.title || 'امتحان مقالي')}
         doctor={doctor}
+        initialProgress={restoredEssayProgress}
         onEarnPoints={onEarnPoints}
         onAskChatbot={onAskChatbot}
       />
@@ -285,7 +354,7 @@ export default function DoctorExamModal({
           </div>
 
           <button
-            onClick={onClose}
+            onClick={handleManualClose}
             className="p-2 text-slate-400 hover:text-slate-700 hover:bg-pink-100 rounded-full transition-colors"
             title="إغلاق القاعة"
           >
@@ -870,7 +939,10 @@ export default function DoctorExamModal({
 
                   <button
                     type="button"
-                    onClick={() => setExamState('config')}
+                    onClick={() => {
+                      clearActiveExamSession();
+                      setExamState('config');
+                    }}
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-pink-200 bg-white text-pink-700 font-bold text-xs sm:text-sm hover:bg-pink-50 transition-colors"
                   >
                     <Layers className="w-4 h-4" />

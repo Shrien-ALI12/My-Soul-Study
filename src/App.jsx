@@ -32,6 +32,7 @@ import { sessionRevision, isCurrentSession, requireFreshLogin } from './services
 import { initSessionTracker, setVisitorIdentity, getVisitorIdentity } from './services/activityTracker.js';
 import { getPreferredTheme, applyTheme } from './services/themeService.js';
 import { isAnnouncementSeen, markAnnouncementAsSeen } from './services/announcementService.js';
+import { loadActiveExamSession } from './services/examProgressService.js';
 
 const STORAGE_KEY_COURSES = "shery_study_doctors_v2";
 const LEGACY_STORAGE_KEY_COURSES = "shery_study_doctors_v1";
@@ -178,6 +179,21 @@ export default function App() {
   const [chatbotPrompt, setChatbotPrompt] = useState(null);
   const [isSplitView, setIsSplitView] = useState(false);
   const [activeLecture, setActiveLecture] = useState(null);
+  const hasAutoResumedExamRef = useRef(false);
+
+  // Restore any interrupted exam session automatically after unlock/reload
+  useEffect(() => {
+    if (isGateOpen || hasAutoResumedExamRef.current || selectedCourse) return;
+    const savedExam = loadActiveExamSession();
+    if (!savedExam?.doctorId || savedExam.examState !== 'running') return;
+    const targetCourse = courses.find(c => c.id === savedExam.doctorId);
+    if (!targetCourse) return;
+    hasAutoResumedExamRef.current = true;
+    const targetLecture = targetCourse.lectures?.find(l => l.id === savedExam.lectureId) || targetCourse.lectures?.[0] || null;
+    setSelectedCourse(targetCourse);
+    setActiveLecture(targetLecture);
+    setAutoOpenExam(true);
+  }, [isGateOpen, courses, selectedCourse]);
 
   // Check for smart platform announcement when gate is unlocked
   useEffect(() => {
@@ -521,6 +537,7 @@ export default function App() {
               key={selectedCourse.id}
               course={selectedCourse}
               autoOpenExam={autoOpenExam}
+              onExamClose={() => setAutoOpenExam(false)}
               onBack={() => {
                 setActiveLecture(null);
                 setSelectedCourse(null);
