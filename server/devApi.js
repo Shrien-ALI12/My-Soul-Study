@@ -6,8 +6,9 @@ import voiceNotes from '../api/voice-notes.js';
 import files from '../api/files.js';
 import email from '../api/send-email.js';
 import rewards from '../api/rewards.js';
+import messages from '../api/messages.js';
 
-const routes = { '/api/session': session, '/api/audit': audit, '/api/study-data': studyData, '/api/rewards': rewards, '/api/voice-notes': voiceNotes, '/api/files': files, '/api/send-email': email, '/api/telegram': telegram };
+const routes = { '/api/session': session, '/api/audit': audit, '/api/study-data': studyData, '/api/rewards': rewards, '/api/messages': messages, '/api/voice-notes': voiceNotes, '/api/files': files, '/api/send-email': email, '/api/telegram': telegram };
 export function localApiPlugin(environment) {
   return {
     name: 'local-study-api',

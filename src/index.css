@@ -235,6 +235,35 @@
   right: max(1rem, env(safe-area-inset-right));
 }
 
+.direct-message-trigger {
+  z-index: 65;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  right: max(1rem, env(safe-area-inset-right));
+}
+.direct-message-backdrop { z-index: 80; }
+.direct-message-panel.modal-panel {
+  position: absolute;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  width: min(440px, calc(100% - 2rem));
+  height: min(680px, calc(100% - 2rem));
+  padding: 0;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  scrollbar-gutter: auto;
+}
+.direct-message-list { overscroll-behavior: contain; }
+@media (max-width: 639px) {
+  .direct-message-panel.modal-panel {
+    right: .5rem;
+    bottom: max(.5rem, env(safe-area-inset-bottom));
+    width: calc(100% - 1rem);
+    height: calc(100% - 1rem);
+  }
+}
+
 .chat-panel {
   min-width: 0;
   min-height: 0;

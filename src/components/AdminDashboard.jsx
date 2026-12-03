@@ -32,6 +32,7 @@ function DoctorFileSelect({ courses, doctorId, fileId, onDoctorChange, onFileCha
 export default function AdminDashboard({ 
   isOpen, 
   onClose, 
+  onOpenMessages,
   courses, 
   points = 0,
   onResetPoints,
@@ -602,7 +603,7 @@ export default function AdminDashboard({
           </div>
         ) : (
           /* Main Authenticated Dashboard */
-          <AdminWorkspace activeTab={activeTab} onSelect={setActiveTab} courses={courses} voiceNotes={voiceNotes} points={points} onResetPoints={onResetPoints} timeUntilReset={timeUntilReset}>
+          <AdminWorkspace activeTab={activeTab} onSelect={setActiveTab} courses={courses} voiceNotes={voiceNotes} points={points} onResetPoints={onResetPoints} timeUntilReset={timeUntilReset} onOpenMessages={onOpenMessages}>
             {activeTab === 'rewards' && <RewardHistory admin />}
 
             {/* TAB 1: Add PDF Lecture */}

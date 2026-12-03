@@ -11,6 +11,7 @@
     "test:shared": "node scripts/verify-shared-data.mjs",
     "test:auth": "node scripts/verify-auth.mjs",
     "test:rewards": "node scripts/verify-rewards.mjs",
+    "test:messages": "node scripts/verify-messages.mjs",
     "test:audit": "node scripts/verify-audit.mjs"
   },
   "dependencies": {

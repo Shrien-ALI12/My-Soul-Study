@@ -11,7 +11,7 @@ try {
   await client.query('BEGIN');
   await client.query('SELECT pg_advisory_xact_lock(9326341)');
   await client.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())');
-  for (const name of ['001_shared_data.sql', '002_shared_files.sql', '003_audit_history_controls.sql', '004_audit_clear_receipts.sql', '005_rewards.sql']) {
+  for (const name of ['001_shared_data.sql', '002_shared_files.sql', '003_audit_history_controls.sql', '004_audit_clear_receipts.sql', '005_rewards.sql', '006_direct_messages.sql']) {
     if ((await client.query('SELECT name FROM schema_migrations WHERE name=$1', [name])).rowCount) continue;
     await client.query(await readFile(new URL(`../migrations/${name}`, import.meta.url), 'utf8'));
     await client.query('INSERT INTO schema_migrations(name) VALUES($1)', [name]);

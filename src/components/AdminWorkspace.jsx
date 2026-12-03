@@ -91,7 +91,7 @@ function Overview({ courses, voiceNotes, points, onSelect, onResetPoints, timeUn
   </div>;
 }
 
-export default function AdminWorkspace({ activeTab, onSelect, courses, voiceNotes, points, onResetPoints, timeUntilReset, children }) {
+export default function AdminWorkspace({ activeTab, onSelect, courses, voiceNotes, points, onResetPoints, timeUntilReset, onOpenMessages, children }) {
   const selected = tabs.find(item => item.id === activeTab) || tabs[0];
   const select = id => {
     onSelect(id);
@@ -100,7 +100,10 @@ export default function AdminWorkspace({ activeTab, onSelect, courses, voiceNote
   return <div className="admin-workspace">
     <header className="admin-header">
       <div><span className="text-xs font-bold text-pink-600">لوحة تحكم طارق</span><h3 className="text-xl sm:text-2xl font-black text-slate-800 mt-1">إدارة محتوى منصة شيري</h3></div>
-      <div className="inline-flex items-center gap-2 text-pink-700 bg-pink-50 rounded-xl px-3 py-2 text-xs font-bold"><Heart className="w-4 h-4" />رصيد شيرين: {points} نقطة</div>
+      <div className="flex flex-wrap gap-2 items-center">
+        {onOpenMessages && <button onClick={onOpenMessages} className="min-h-11 px-3 rounded-xl bg-pink-500 text-white text-xs font-bold">رسائل شيرين 💌</button>}
+        <div className="inline-flex items-center gap-2 text-pink-700 bg-pink-50 rounded-xl px-3 py-2 text-xs font-bold"><Heart className="w-4 h-4" />رصيد شيرين: {points} نقطة</div>
+      </div>
     </header>
     <div className="admin-layout">
       <aside className="admin-sidebar" aria-label="أقسام لوحة التحكم">

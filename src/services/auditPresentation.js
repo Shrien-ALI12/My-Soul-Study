@@ -1,4 +1,4 @@
-export const auditTypes = { login: 'الدخول', admin_login: 'دخول الإدارة', session_start: 'بداية جلسة', session_pause: 'توقف مؤقت', session_resume: 'استكمال جلسة', session_end: 'نهاية جلسة', action: 'إجراء داخل الموقع', file_view: 'فتح ملف', chat: 'أسئلة الشات وردوده', exam_answer: 'إجابة امتحان', exam_completed: 'نتيجة امتحان', essay_answer: 'إجابة مقالية', note: 'الملاحظات', points: 'النقاط والمكافآت', email: 'البريد', legacy_session: 'جلسة قديمة', legacy_chat: 'شات قديم', test: 'اختبار الحفظ' };
+export const auditTypes = { login: 'الدخول', admin_login: 'دخول الإدارة', session_start: 'بداية جلسة', session_pause: 'توقف مؤقت', session_resume: 'استكمال جلسة', session_end: 'نهاية جلسة', action: 'إجراء داخل الموقع', file_view: 'فتح ملف', chat: 'أسئلة الشات وردوده', exam_answer: 'إجابة امتحان', exam_completed: 'نتيجة امتحان', essay_answer: 'إجابة مقالية', note: 'الملاحظات', points: 'النقاط والمكافآت', email: 'البريد', direct_message: 'الرسائل المباشرة', legacy_session: 'جلسة قديمة', legacy_chat: 'شات قديم', test: 'اختبار الحفظ' };
 export const documentNames = { courses: 'ملفات الدكاترة ومحتوى المذاكرة', notes: 'الملاحظات', progress: 'النقاط ووقت تصفيرها', rewards: 'المكافآت', schedule: 'الجدول والامتحانات', chat: 'محادثات الشات', announcement: 'إشعار المنصة', 'email-config': 'إعدادات البريد', 'email-logs': 'سجل البريد' };
 export const modeNames = { balanced: 'شرح شامل', academic: 'شرح أكاديمي', easy: 'شرح مبسط', romantic: 'دعم وتشجيع', work: 'تركيز', short: 'راحة قصيرة', long: 'راحة طويلة' };
 const quoted = text => text ? ` «${String(text).replace(/\s+/g, ' ').slice(0, 140)}»` : '';
@@ -28,6 +28,8 @@ export function describeAuditEvent(event) {
     questions_added: () => 'إضافة أسئلة جديدة', summary_added: () => 'إضافة ملخص' + quoted(titleOf(d)), flashcard_added: () => 'إضافة كارت مراجعة' + quoted(d.flashcard?.front || d.front),
     data_saved: () => 'حفظ ' + (documentNames[d.document] || 'بيانات الدراسة'), data_imported: () => 'نقل ' + (documentNames[d.document] || 'بيانات قديمة') + ' من الجهاز',
     email_sent: () => 'إرسال رسالة بريد' + quoted(d.subject || titleOf(d)),
+    direct_message_sent: () => 'إرسال رسالة مباشرة إلى ' + (d.recipient === 'tarek' ? 'طارق' : 'شيرين'),
+    direct_messages_read: () => `قراءة ${d.count || 0} رسالة مباشرة`,
     reward_claimed: () => `استلام مكافأة مقابل ${d.cost || 0} نقطة` + quoted(d.title),
     points_earned: () => `الحصول على ${d.earned} نقطة — ${d.reason || 'نشاط داخل الموقع'}`,
     legacy_import: () => 'نقل سجل قديم من الجهاز', reset: () => 'تصفير النقاط', redeem: () => `استبدال ${d.cost || 0} نقطة بمكافأة` + quoted(d.rewardTitle)

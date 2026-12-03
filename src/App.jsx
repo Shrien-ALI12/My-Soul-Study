@@ -18,6 +18,7 @@ import WelcomeLetterModal from './components/WelcomeLetterModal.jsx';
 import GrowthTreeWidget from './components/GrowthTreeWidget.jsx';
 import MasterScheduleModal from './components/MasterScheduleModal.jsx';
 import ContactTarekModal from './components/ContactTarekModal.jsx';
+import DirectMessages from './components/DirectMessages.jsx';
 import LoveGateModal from './components/LoveGateModal.jsx';
 import SmartAnnouncementModal from './components/SmartAnnouncementModal.jsx';
 import HeroBanner from './components/HeroBanner.jsx';
@@ -151,6 +152,7 @@ export default function App() {
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isContactOpen, setIsContactOpen] = useState(false);
+  const [isMessagesOpen, setIsMessagesOpen] = useState(false);
   const [announcement] = useCloudState('announcement', () => {
     try { return JSON.parse(localStorage.getItem('shery_cached_announcement_v1') || 'null'); } catch { return null; }
   }, { legacyKeys: ['shery_cached_announcement_v1'], adminOnly: true });
@@ -180,6 +182,15 @@ export default function App() {
   // Check for smart platform announcement when gate is unlocked
   useEffect(() => {
     if (isGateOpen) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('messages') === 'open') {
+      setIsMessagesOpen(true);
+      url.searchParams.delete('messages');
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+  }, [isGateOpen]);
+  useEffect(() => {
+    if (isGateOpen) return;
     if (!announcement?.id || !announcement.headline || !announcement.message || isAnnouncementSeen(announcement.id)) return;
     const timer = setTimeout(() => setIsAnnouncementOpen(true), 800);
     return () => clearTimeout(timer);
@@ -188,7 +199,7 @@ export default function App() {
   // Keep touch scrolling inside the active dialog or floating conversation.
   const hasOverlay = isGateOpen || isAnnouncementOpen || isHugOpen || isEntertainmentOpen || isRewardsOpen ||
     isNotebookOpen || isVoiceNotesOpen || isFocusTimerOpen || isWelcomeLetterOpen || isScheduleOpen || isAdminOpen || isContactOpen ||
-    (isChatbotOpen && !isSplitView);
+    isMessagesOpen || (isChatbotOpen && !isSplitView);
 
   useEffect(() => {
     if (!hasOverlay) return;
@@ -532,26 +543,6 @@ export default function App() {
           </div>
         )}
 
-        {/* Floating Direct Call & WhatsApp to Tarek */}
-        {!isSplitView && (
-          <button
-            type="button"
-            onClick={() => setIsContactOpen(true)}
-            className="contact-trigger fixed z-40 p-3 sm:p-3.5 rounded-3xl bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 text-white shadow-xl shadow-emerald-200/60 hover:scale-105 active:scale-95 transition-all flex items-center gap-2.5 group cursor-pointer border-2 border-white/95"
-            title="رني على طارق أو ابعتيله واتساب في ثانية (01061258009)"
-            aria-label="رني على طارق أو ابعتي واتساب"
-          >
-            <div className="relative">
-              <Phone className="w-5 h-5 group-hover:rotate-12 transition-transform animate-bounce" />
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-400 rounded-full border-2 border-white animate-ping" />
-            </div>
-            <div className="text-right hidden sm:block">
-              <div className="text-xs font-bold leading-none">كلمي طارق 📞</div>
-              <div className="text-[10px] text-emerald-100 font-medium">اتصال أو واتساب 💬</div>
-            </div>
-          </button>
-        )}
-
         {/* Floating or Split AI Study Companion Chatbot */}
         <ChatbotDrawer
           activeCourse={selectedCourse}
@@ -638,6 +629,7 @@ export default function App() {
       <AdminDashboard
         isOpen={isAdminOpen}
         onClose={() => setIsAdminOpen(false)}
+        onOpenMessages={() => setIsMessagesOpen(true)}
         courses={courses}
         points={points}
         onResetPoints={handleManualResetPoints}
@@ -655,6 +647,9 @@ export default function App() {
         isOpen={isContactOpen}
         onClose={() => setIsContactOpen(false)}
       />
+      <DirectMessages visible={!isGateOpen} isOpen={isMessagesOpen}
+        onOpen={() => setIsMessagesOpen(true)} onClose={() => setIsMessagesOpen(false)}
+        onOpenContact={() => { setIsMessagesOpen(false); setIsContactOpen(true); }} />
 
       <LoveGateModal
         isOpen={isGateOpen}
