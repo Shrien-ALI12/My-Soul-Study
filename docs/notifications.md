@@ -38,9 +38,6 @@ the environments that will run this code, using the production values in
 ```
 DATABASE_URL
 STUDY_SESSION_SECRET
-STUDY_ADMIN_PIN
-STUDY_TAREK_CODE
-STUDY_SHERY_CODE
 STUDY_STORAGE_ENDPOINT
 STUDY_STORAGE_REGION
 STUDY_STORAGE_ACCESS_KEY_ID
@@ -53,8 +50,13 @@ when applying migrations, not for the deployed API. Keep the existing Gmail or
 Resend configuration if email sending is used. Remove the old Telegram variables
 after rollout; the new app makes no Telegram calls. Until they are removed, the
 server can use an existing bot token only to verify older session signatures.
-Set the two optional study codes to retain custom gate codes; without them the
-current built-in nicknames continue to work. No `VITE_` prefix belongs on a secret.
+If no dedicated signing secret or legacy token exists, the server can use the
+configured private storage key or database connection credential to sign sessions;
+no shared public signing key is used. Setting `STUDY_SESSION_SECRET` is preferred
+so rotating a provider credential does not expire sessions.
+The owner's fixed codes are `توتي` for Shery and `1617` for Tarek and administration.
+`شوشي` is not an accepted login. Legacy code environment variables no longer
+override these choices. No `VITE_` prefix belongs on a secret.
 
 Deploy this code after adding the environment variables. A static-only
 `vite preview` deployment cannot provide these API routes; use Vercel Functions
@@ -91,6 +93,11 @@ cannot be saved stay pending with a retry action. Administrator success messages
 wait for server confirmation. Refreshing or returning to the page reloads shared
 data; the recordings list also refreshes whenever its dialog opens.
 
+Login success requires a second, uncached request to confirm the signed cookie.
+An unavailable API, a static HTML fallback, or a blocked cookie leaves a clear
+error on the login form. Old requests and audit conflicts cannot reopen a newly
+authenticated session. Expired sessions are confirmed before requesting login.
+
 ## Audit history
 
 Open **لوحة التحكم → سجل النشاط والتغييرات**. The admin-only view lists records
@@ -123,6 +130,7 @@ Use the isolated branch in ignored `.env.test.local`, never production:
 ```
 node scripts/migrate-database.mjs --test
 npm run test:shared
+npm run test:auth
 npm run dev -- --mode test --port 4176 --host 127.0.0.1
 node scripts/verify-shared-browser.cjs
 ```

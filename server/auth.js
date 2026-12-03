@@ -2,9 +2,10 @@ import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
 
 const COOKIE = 'shery_activity_session';
 const limits = new Map();
-export const normalizeCode = value => String(value || '').trim().toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+export const normalizeCode = value => String(value || '').trim().toLowerCase().replace(/[٠-٩]/g, digit => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit)).replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
 // Existing signed cookies keep working during deployment. No provider is contacted.
-const secret = () => process.env.STUDY_SESSION_SECRET?.trim() || process.env.TELEGRAM_BOT_TOKEN?.trim();
+const secret = () => process.env.STUDY_SESSION_SECRET?.trim() || process.env.TELEGRAM_BOT_TOKEN?.trim() ||
+  process.env.STUDY_STORAGE_SECRET_ACCESS_KEY?.trim() || process.env.DATABASE_URL?.trim();
 const sign = payload => createHmac('sha256', secret()).update(payload).digest('base64url');
 export function getRequestVisitor(req) {
   try {

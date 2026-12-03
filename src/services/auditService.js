@@ -1,4 +1,5 @@
 // Durable audit outbox. Only confirmed database writes leave the queue.
+import { beginAuthorization, finishAuthorization, sessionRevision, isCurrentSession, readServerSession, checkRejectedSession, requireFreshLogin } from './sessionState.js';
 const QUEUE_KEY = 'shery_audit_outbox_v1';
 const LOG_KEY = 'shery_audit_delivery_v1';
 const AUTH_STATE_KEY = 'shery_notification_auth_v1';
@@ -70,18 +71,16 @@ function rememberVisitor(data) {
   setAuthState(pending ? 'pending' : 'ready');
   nextAuthProbeAt = 0;
   authorizedVisitor = data.visitor;
-  try { sessionStorage.setItem('shery_authorized_visitor', JSON.stringify(data.visitor)); } catch {}
+  try {
+    sessionStorage.setItem('shery_authorized_visitor', JSON.stringify(data.visitor));
+    sessionStorage.setItem('shery_current_visitor', JSON.stringify({ ...data.visitor, label: data.visitor.role === 'tarek' ? 'الباشمهندس طارق' : 'دكتورة شيرين', color: data.visitor.role === 'tarek' ? 'red' : 'green' }));
+  } catch {}
   if (pending) lastError = 'المذاكرة متاحة؛ سجلات النشاط في الانتظار لحين تجهيز الربط والاتصال بالسيرفر.';
   if (data.sessionAuthenticated) window.dispatchEvent(new CustomEvent('shery:session-ready', { detail: data.visitor }));
   return data;
 }
-function localStudyEntry(code) {
-  // This only opens the bundled study UI. It never grants server/admin access.
-  const normalized = String(code || '').trim().toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
-  const role = normalized === 'توتي' ? 'shery' : (normalized === 'شوشي' || normalized === '1617') ? 'tarek' : null;
-  return role ? rememberVisitor({ success: true, sessionAuthenticated: false, telemetryConfigured: false, visitor: { id: crypto.randomUUID(), role } }) : null;
-}
 export async function authorizeVisitor(code, { requireAdmin = false, deviceInfo = null } = {}) {
+  const attempt = beginAuthorization();
   const loginEventId = crypto.randomUUID();
   const completeEntry = data => {
     rememberVisitor(data);
@@ -96,41 +95,44 @@ export async function authorizeVisitor(code, { requireAdmin = false, deviceInfo 
   };
   let response;
   try {
-    response = await fetch('/api/session', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'authorize', code, requireAdmin, deviceInfo, loginEventId }), signal: AbortSignal.timeout(12000) });
+    response = await fetch('/api/session', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'authorize', code, requireAdmin, deviceInfo, loginEventId }), signal: AbortSignal.timeout(20000) });
   } catch {
-    const entry = !requireAdmin && localStudyEntry(code);
-    if (entry) return completeEntry(entry);
+    finishAuthorization(attempt);
     throw new Error('تعذر الاتصال للتحقق من الدخول؛ راجع الاتصال وحاول مرة أخرى.');
   }
   const data = await response.json().catch(() => ({}));
-  if (requireAdmin && response.ok && data.adminAuthenticated !== true) throw new Error(data.error || 'يلزم إدخال بيانات دخول الإدارة الصحيحة.');
-  if (response.ok && data.success && data.visitor?.id && ['shery', 'tarek'].includes(data.visitor.role)) return completeEntry(data);
-  if (!requireAdmin && (response.status >= 500 || [404, 405].includes(response.status) || (response.ok && !data.success))) {
-    const entry = localStudyEntry(code);
-    if (entry) return completeEntry(entry);
+  if (!response.ok || !data.success || data.sessionAuthenticated !== true || !data.visitor?.id || !['shery', 'tarek'].includes(data.visitor.role) || (requireAdmin && data.adminAuthenticated !== true)) {
+    finishAuthorization(attempt);
+    throw new Error(data.error || (response.status === 401 ? 'كلمة السر غير صحيحة.' : 'خدمة الدخول غير متاحة حالياً. حاول مرة أخرى بعد قليل.'));
   }
-  throw new Error(data.error || 'تعذر تسجيل الدخول؛ تأكد من بياناتك وحاول مرة أخرى.');
+  let confirmed;
+  try { confirmed = await readServerSession(); }
+  catch (error) { finishAuthorization(attempt); throw error; }
+  if (!confirmed.sessionAuthenticated || confirmed.visitor?.id !== data.visitor.id || confirmed.visitor.role !== data.visitor.role || (requireAdmin && !confirmed.visitor.admin)) {
+    finishAuthorization(attempt);
+    throw Error('المتصفح ما قدرش يثبت جلسة الدخول. افتح الموقع من رابطه الأصلي واسمح بملفات تعريف الارتباط، وبعدها حاول تاني.');
+  }
+  if (!finishAuthorization(attempt)) throw Error('فيه محاولة دخول أحدث؛ انتظر نتيجتها.');
+  return completeEntry({ ...data, visitor: confirmed.visitor });
 }
 export async function getAuditServerStatus() {
-  const response = await fetch('/api/session', { credentials: 'same-origin', signal: AbortSignal.timeout(10000) });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw Error(data.error || 'تعذر فحص إعدادات السيرفر.');
-  return data;
+  return readServerSession();
 }
 async function resumeAuditSession(force) {
   if (authProbe) return authProbe;
   if (!force && Date.now() < nextAuthProbeAt) return null;
   nextAuthProbeAt = Date.now() + 30000;
+  const revision = sessionRevision();
   authProbe = (async () => {
     try {
-      const response = await fetch('/api/session', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sessionStatus' }), signal: AbortSignal.timeout(8000) });
-      const data = await response.json();
-      if (response.ok && data.telemetryConfigured) {
+      const data = await readServerSession();
+      if (!isCurrentSession(revision)) return null;
+      if (data.telemetryConfigured) {
         if (data.sessionAuthenticated) {
           if (data.visitor) { authorizedVisitor = data.visitor;try { sessionStorage.setItem('shery_authorized_visitor', JSON.stringify(data.visitor)); } catch {} }
           setAuthState('ready');lastError = '';return flushAuditQueue({ force: true });
         }
-        window.dispatchEvent(new Event('shery:auth-required'));
+        requireFreshLogin(revision);
       }
     } catch { /* Study access remains available while the API is unavailable. */ }
     finally { authProbe = null; }
@@ -153,15 +155,15 @@ export function flushAuditQueue({ keepalive = false, force = false } = {}) {
   if (!batch.length && !keepalive) batch.push(eligibleEvents().find(event => !inFlightIds.has(event.id)));
   if (!batch.length) return Promise.resolve(null);
   lastAttemptAt = Date.now();
+  const revision = sessionRevision();
   for (const event of batch) inFlightIds.add(event.id);
   const requestPromise = (async () => {
     try {
       const response = await fetch('/api/audit', { method: 'POST', credentials: 'same-origin', keepalive, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events: batch }), signal: AbortSignal.timeout(20000) });
       const result = await response.json().catch(() => ({}));
-      if ([401, 409].includes(response.status)) {
+      if (response.status === 401 && isCurrentSession(revision)) {
         setAuthState('pending');
-        try { sessionStorage.removeItem('shery_study_gate_unlocked'); } catch {}
-        window.dispatchEvent(new Event('shery:auth-required'));
+        void checkRejectedSession(revision);
       }
       if (!response.ok || !result.success || !Array.isArray(result.accepted) || !result.stored) {
         retryAt = Date.now() + Math.max(15, Number(result.retryAfter || 30)) * 1000;
@@ -174,6 +176,7 @@ export function flushAuditQueue({ keepalive = false, force = false } = {}) {
       log({ success: true, skipped: !!result.skipped, count: accepted.size, stored: result.stored });
       return result;
     } catch (error) {
+      if (!isCurrentSession(revision)) return null;
       lastError = error.message;retryAt = Math.max(retryAt, Date.now() + 30000);log({ success: false, error: lastError });return null;
     } finally { for (const event of batch) inFlightIds.delete(event.id);if (inFlight === requestPromise) inFlight = null; if (eligibleEvents().length && Date.now() >= retryAt) scheduleFlush(); }
   })();

@@ -45,6 +45,14 @@ export default function AdminDashboard({
   onImportData
 }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  useEffect(() => {
+    const ready = event => setIsAuthenticated(Boolean(event.detail?.admin));
+    const expired = () => setIsAuthenticated(false);
+    window.addEventListener('shery:session-ready', ready);
+    window.addEventListener('shery:cloud-ready', ready);
+    window.addEventListener('shery:auth-required', expired);
+    return () => { window.removeEventListener('shery:session-ready', ready); window.removeEventListener('shery:cloud-ready', ready); window.removeEventListener('shery:auth-required', expired); };
+  }, []);
   const [pinInput, setPinInput] = useState('');
   const [authError, setAuthError] = useState(false);
   const [activeTab, setActiveTab] = useState('pdf'); // 'pdf' | 'json-questions' | 'manual-question' | 'summary' | 'backup'

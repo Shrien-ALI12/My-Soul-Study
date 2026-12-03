@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { setTimeout: delay } = require('node:timers/promises');
 
 const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required', '--remote-debugging-port=9363', `--user-data-dir=${path.resolve('tmp/shared-browser-profile')}`, 'about:blank'], { windowsHide: true, stdio: 'ignore' });
-let socket, sequence = 0, failComplete = false, failDocuments = false;
+let socket, sequence = 0, failComplete = false, failDocuments = false, authFailure = null;
 const pending = new Map(), errors = [], networkErrors = [], tabs = [];
 const runId = Date.now().toString();
 function cdp(method, params = {}, sessionId) {
@@ -49,8 +49,8 @@ async function newTab(prelude = '') {
   return sessionId;
 }
 async function gate(tab, code) {
-  await until(() => evaluate(tab, `!!document.querySelector('[placeholder="اكتبي اسم دلع حبيبك هنا..."]')`), 'gate');
-  await input(tab, '[placeholder="اكتبي اسم دلع حبيبك هنا..."]', code);
+  await until(() => evaluate(tab, `!!document.querySelector('[placeholder="اكتب كلمة السر هنا..."]')`), 'gate');
+  await input(tab, '[placeholder="اكتب كلمة السر هنا..."]', code);
   await click(tab, 'دخول المنصة');
   await until(() => evaluate(tab, `!document.querySelector('[aria-label="بوابة عالم شيري"]')`), 'unlock');
 }
@@ -69,19 +69,47 @@ async function gate(tab, code) {
       if (data.method === 'Network.loadingFailed' && !data.params.canceled) networkErrors.push(data.params.errorText);
       if (data.method === 'Fetch.requestPaused') {
         const req = data.params.request, body = req.postData ? JSON.parse(req.postData) : {};
-        if (failDocuments && req.url.includes('/api/study-data')) await cdp('Fetch.failRequest', { requestId: data.params.requestId, errorReason: 'InternetDisconnected' }, data.sessionId);
+        if (req.url.includes('/api/session') && authFailure && (authFailure !== 'blocked-cookie' || req.method === 'GET')) {
+          const status = authFailure === 'unavailable' ? 503 : 200;
+          const payload = authFailure === 'html' ? '<html>Static fallback</html>' : JSON.stringify(authFailure === 'blocked-cookie' ? { sessionAuthenticated: false, visitor: null, telemetryConfigured: true } : { error: 'خدمة الدخول غير متاحة للاختبار' });
+          await cdp('Fetch.fulfillRequest', { requestId: data.params.requestId, responseCode: status, responseHeaders: [{ name: 'Content-Type', value: authFailure === 'html' ? 'text/html' : 'application/json' }], body: Buffer.from(payload).toString('base64') }, data.sessionId);
+        }
+        else if (failDocuments && req.url.includes('/api/study-data')) await cdp('Fetch.failRequest', { requestId: data.params.requestId, errorReason: 'InternetDisconnected' }, data.sessionId);
         else if (failComplete && body.action === 'complete') await cdp('Fetch.fulfillRequest', { requestId: data.params.requestId, responseCode: 503, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }], body: Buffer.from(JSON.stringify({ error: 'فشل تأكيد الرفع للاختبار' })).toString('base64') }, data.sessionId);
         else await cdp('Fetch.continueRequest', { requestId: data.params.requestId }, data.sessionId);
       }
     };
+    const authTab = await newTab();
+    await until(() => evaluate(authTab, `!!document.querySelector('[placeholder="اكتب كلمة السر هنا..."]')`), 'login fixture');
+    await cdp('Fetch.enable', { patterns: [{ urlPattern: '*api/session*', requestStage: 'Request' }] }, authTab);
+    for (const failure of ['unavailable', 'html', 'blocked-cookie']) {
+      authFailure = failure;
+      for (const code of ['توتي', '1617']) {
+        await input(authTab, '[placeholder="اكتب كلمة السر هنا..."]', code);
+        await click(authTab, 'دخول المنصة');
+        await until(() => evaluate(authTab, `!!document.querySelector('[aria-label="بوابة عالم شيري"] form .text-rose-500') && [...document.querySelectorAll('button')].some(b=>b.textContent.includes('دخول المنصة') && !b.disabled)`), 'failed login remains on form');
+        assert.ok(await evaluate(authTab, `!!document.querySelector('[aria-label="بوابة عالم شيري"] form')`));
+      }
+    }
+    authFailure = null; await cdp('Fetch.disable', {}, authTab);
+    await input(authTab, '[placeholder="اكتب كلمة السر هنا..."]', 'شوشي');
+    await click(authTab, 'دخول المنصة');
+    await until(() => evaluate(authTab, `document.querySelector('[aria-label="بوابة عالم شيري"]')?.innerText.includes('بيانات الدخول غير صحيحة')`), 'removed nickname rejected');
+    await gate(authTab, 'توتي');
+    await delay(1500);
+    assert.ok(await evaluate(authTab, `!document.querySelector('[aria-label="بوابة عالم شيري"]')`), 'Valid entry must not bounce back to the gate.');
+    await cdp('Page.reload', {}, authTab);
+    await until(() => evaluate(authTab, `!!document.querySelector('nav')`), 'returning visitor page');
+    await delay(1200);
+    assert.ok(await evaluate(authTab, `!document.querySelector('[aria-label="بوابة عالم شيري"]')`), 'A persisted cookie must survive reload.');
+    console.log('PASS: login failures remain errors; fixed student login persists without a repeated password prompt.');
     const audio = Buffer.alloc(32044); audio.write('RIFF'); audio.writeUInt32LE(32036,4); audio.write('WAVEfmt ',8); audio.writeUInt32LE(16,16); audio.writeUInt16LE(1,20); audio.writeUInt16LE(1,22); audio.writeUInt32LE(8000,24); audio.writeUInt32LE(8000,28); audio.writeUInt16LE(1,32); audio.writeUInt16LE(8,34); audio.write('data',36); audio.writeUInt32LE(32000,40); audio.fill(128,44);
     const voiceTitle = 'فويس موبايل ' + runId, legacyTitle = 'فويس قديم ' + runId, noteTitle = 'ملاحظة من الموبايل ' + runId;
     const legacyNote = { id: 'phone-note-' + runId, title: noteTitle, content: 'Legacy local note', date: 'today' };
     const legacyVoice = { id: 'phone-voice-' + runId, title: legacyTitle, audioUrl: 'data:audio/wav;base64,' + audio.toString('base64'), durationSeconds: 4, durationText: '0:04' };
     const owner = await newTab(`if(!sessionStorage.getItem('fixture-seeded')){localStorage.setItem('shery_study_notes_v1',${JSON.stringify(JSON.stringify([legacyNote]))});localStorage.setItem('shery_study_voice_notes_v1',${JSON.stringify(JSON.stringify([legacyVoice]))});sessionStorage.setItem('fixture-seeded','true');}`);
-    await gate(owner, 'شوشي');
+    await gate(owner, '1617');
     await tool(owner, 'لوحة التحكم');
-    await input(owner, 'input[type=password]', '1617'); await click(owner, 'دخول لوحة التحكم');
     await until(() => evaluate(owner, `document.body.innerText.includes('إدارة محتوى منصة شيري')`), 'admin dashboard');
     await click(owner, 'تسجيلات وفويسات');
     await until(() => evaluate(owner, `document.body.innerText.includes(${JSON.stringify(legacyTitle)}) && !document.body.innerText.includes('جاري نقل الفويسات القديمة')`), 'legacy recording upload');
@@ -134,6 +162,15 @@ async function gate(tab, code) {
     await screenshot(owner, 'shared-audit-mobile.png');
     assert.ok(await evaluate(owner, `(() => {const e=document.querySelector('[aria-label="لوحة تحكم طارق"]');return e.scrollWidth <= e.clientWidth+1;})()`), 'Audit panel must fit the phone viewport.');
     console.log('PASS: admin can search the cross-device audit history on a phone without horizontal overflow.');
+    await tool(student, 'لوحة التحكم');
+    await until(() => evaluate(student, `!!document.querySelector('[aria-label="لوحة تحكم طارق"] input[type=password]')`), 'student admin password form');
+    await input(student, '[aria-label="لوحة تحكم طارق"] input[type=password]', 'توتي');
+    await click(student, 'دخول لوحة التحكم');
+    await until(() => evaluate(student, `document.querySelector('[aria-label="لوحة تحكم طارق"]')?.innerText.includes('الرقم السري للإدارة غير صحيح')`), 'student password cannot open admin');
+    await input(student, '[aria-label="لوحة تحكم طارق"] input[type=password]', '1617');
+    await click(student, 'دخول لوحة التحكم');
+    await until(() => evaluate(student, `document.body.innerText.includes('إدارة محتوى منصة شيري') && !document.querySelector('[aria-label="لوحة تحكم طارق"] input[type=password]')`), 'fixed admin password');
+    console.log('PASS: admin panel rejects the student code and accepts 1617.');
     assert.deepEqual(errors, [], 'No browser runtime exceptions.');
     console.log('PASS: no runtime errors or Telegram sends.');
   } catch (error) {

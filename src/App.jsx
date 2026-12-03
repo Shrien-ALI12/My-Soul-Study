@@ -26,6 +26,7 @@ import { INITIAL_REWARDS } from './data/rewardsData.js';
 import { LOVE_MESSAGES } from './data/loveMessagesData.js';
 import { mergeDoctorCatalog, catalogAdditions } from './services/catalogService.js';
 import { trackActivity, getAuditServerStatus, migrateLocalActivity } from './services/auditService.js';
+import { sessionRevision, isCurrentSession, requireFreshLogin } from './services/sessionState.js';
 import { initSessionTracker } from './services/activityTracker.js';
 import { getPreferredTheme, applyTheme } from './services/themeService.js';
 import { isAnnouncementSeen, markAnnouncementAsSeen } from './services/announcementService.js';
@@ -218,13 +219,16 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let active = true;
     const ready = event => { void startCloudSync(event.detail); migrateLocalActivity(); };
     const resume = async () => {
       if (isGateOpen) return;
+      const revision = sessionRevision();
       try {
         const status = await getAuditServerStatus();
+        if (!active || !isCurrentSession(revision)) return;
         if (status.sessionAuthenticated) { await startCloudSync(status.visitor); migrateLocalActivity(); }
-        else window.dispatchEvent(new Event('shery:auth-required'));
+        else requireFreshLogin(revision);
       } catch { /* Cached study material stays available; pending writes stay local. */ }
     };
     const online = () => { void resume(); };
@@ -232,7 +236,7 @@ export default function App() {
     window.addEventListener('online', online);
     window.addEventListener('focus', online);
     void resume();
-    return () => { window.removeEventListener('shery:session-ready', ready); window.removeEventListener('online', online); window.removeEventListener('focus', online); };
+    return () => { active = false; window.removeEventListener('shery:session-ready', ready); window.removeEventListener('online', online); window.removeEventListener('focus', online); };
   }, [isGateOpen]);
 
   // Start activity tracking only after a visitor has entered the study area.

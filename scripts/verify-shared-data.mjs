@@ -29,7 +29,7 @@ async function login(code, requireAdmin = false) {
   return result.headers['Set-Cookie'].split(';')[0];
 }
 try {
-  const owner = await login(env.STUDY_ADMIN_PIN || '1617', true), student = await login(env.STUDY_SHERY_CODE || 'توتي');
+  const owner = await login('1617', true), student = await login('توتي');
   assert.equal((await request(audit, 'GET', '/api/audit', null, student)).status, 403);
   assert.equal((await request(documents, 'GET', '/api/study-data?key=notes')).status, 401);
   assert.equal((await request(documents, 'GET', '/api/study-data?key=notes', null, owner, { origin: 'https://other.example' })).status, 403);
@@ -113,7 +113,7 @@ try {
     return new Response(JSON.stringify(result.body), { status: result.status, headers: { 'Content-Type': 'application/json' } });
   };
   const client = await import('../src/services/auditService.js?fixture=' + suffix);
-  await client.authorizeVisitor(env.STUDY_SHERY_CODE || 'توتي');
+  await client.authorizeVisitor('توتي');
   offline = true;
   const pendingId = client.trackActivity('test', { action: 'offline-' + suffix });
   await client.flushAuditQueue({ force: true });

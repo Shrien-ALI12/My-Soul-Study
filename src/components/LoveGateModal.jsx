@@ -61,7 +61,7 @@ export default function LoveGateModal({ isOpen, onUnlock }) {
             مين اللي داخل يذاكر النهاردة؟ 🌸
           </h3>
           <p className="text-xs sm:text-sm text-slate-500 max-w-xs mx-auto leading-relaxed">
-            عشان نتأكد إنك دكتورة قلب طارق، ادخلي اسم الدلع السري لحبيبك:
+            ادخل كلمة السر الخاصة بيك عشان تفتح المنصة:
           </p>
         </div>
 
@@ -70,13 +70,14 @@ export default function LoveGateModal({ isOpen, onUnlock }) {
           <form onSubmit={handleVerify} className="space-y-4 pt-1">
             <div>
               <input
-                type="text"
+                type="password"
+                autoComplete="current-password"
                 value={nicknameInput}
                 onChange={(e) => {
                   setNicknameInput(e.target.value);
                   setErrorMsg('');
                 }}
-                placeholder="اكتبي اسم دلع حبيبك هنا..."
+                placeholder="اكتب كلمة السر هنا..."
                 className={`w-full text-center py-3.5 px-4 rounded-2xl border text-base font-bold text-slate-800 focus:outline-none transition-all ${
                   errorMsg
                     ? 'border-rose-400 bg-rose-50/50'
@@ -98,7 +99,7 @@ export default function LoveGateModal({ isOpen, onUnlock }) {
               disabled={isVerifying || isSuccess}
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white font-black text-sm shadow-lg shadow-pink-200 hover:shadow-xl hover:opacity-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>دخول المنصة يا روح قلبي 🌸✨</span>
+              <span>{isVerifying ? 'جاري تأكيد الدخول…' : 'دخول المنصة يا روح قلبي 🌸✨'}</span>
               <ArrowLeft className="w-4 h-4" />
             </button>
           </form>

@@ -146,7 +146,7 @@ async function doctor(name) { await evaluate(`(() => {const a=[...document.query
     assert.equal(await evaluate(`document.documentElement.dataset.theme`),theme);
     await viewport(375,812);await audit(theme+' private gate');await screenshot('theme-'+theme+'-gate');
     await cdp('Page.removeScriptToEvaluateOnNewDocument',{identifier:gateScript.identifier});
-    await setValue('input[placeholder^="اكتبي اسم"]','توتي');await evaluate(`document.querySelector('[role=dialog] form').requestSubmit()`);
+    await setValue('input[placeholder="اكتب كلمة السر هنا..."]','توتي');await evaluate(`document.querySelector('[role=dialog] form').requestSubmit()`);
     await until(()=>evaluate(`!document.querySelector('[aria-label="بوابة عالم شيري"]')`),'gate unlock');
     await click(theme==='dark'?'نهاري':'ليلي');
     assert.equal(await evaluate(`document.documentElement.dataset.theme`),theme==='dark'?'light':'dark');

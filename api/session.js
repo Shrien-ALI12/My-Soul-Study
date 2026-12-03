@@ -5,6 +5,7 @@ import { databaseConfigured, getPool } from '../server/database.js';
 import { appendAudit } from '../server/audit.js';
 
 export default api(async (req, res) => {
+  res.setHeader('Vary', 'Cookie');
   if (!isAllowedOrigin(req)) fail('مصدر الطلب غير مسموح.', 403);
   const current = getRequestVisitor(req);
   if (req.method === 'GET') return res.status(200).json({ configured: databaseConfigured(), authenticated: Boolean(current?.admin), sessionAuthenticated: Boolean(current), telemetryConfigured: databaseConfigured(), visitor: current ? { id: current.id, role: current.role, admin: current.admin } : null, channel: 'database' });
@@ -14,12 +15,12 @@ export default api(async (req, res) => {
   if (body.action !== 'authorize') fail('طلب غير معروف.');
   if (!permit('login:' + requestContext(req).ip, 30)) fail('محاولات دخول كثيرة؛ انتظر دقيقة.', 429);
   const code = normalizeCode(body.code);
-  const isAdmin = Boolean(code && code === normalizeCode(process.env.STUDY_ADMIN_PIN || '1617'));
+  // These are the owner's chosen fixed codes, shared by the gate and admin login.
+  const isAdmin = code === '1617';
   if (body.requireAdmin && !isAdmin) fail('الرقم السري للإدارة غير صحيح.', 401);
-  const role = isAdmin || code === normalizeCode(process.env.STUDY_TAREK_CODE || 'شوشي') ? 'tarek'
-    : code === normalizeCode(process.env.STUDY_SHERY_CODE || 'توتي') ? 'shery' : null;
+  const role = isAdmin ? 'tarek' : code === 'توتي' ? 'shery' : null;
   if (!role) fail('بيانات الدخول غير صحيحة.', 401);
-  const visitor = body.requireAdmin && current ? { ...current, admin: true } : newVisitor(role, isAdmin);
+  const visitor = newVisitor(role, isAdmin);
   issueSession(res, visitor);
   const eventId = typeof body.loginEventId === 'string' && /^[\w-]{1,100}$/.test(body.loginEventId) ? body.loginEventId : randomUUID();
   let loginDelivery = { eventId, delivered: false };
