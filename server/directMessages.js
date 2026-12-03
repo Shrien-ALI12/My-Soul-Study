@@ -10,7 +10,7 @@ export async function saveDirectMessage(req, visitor, body) {
   const text = body.text.trim();
   return transaction(async db => {
     const saved = await db.query(`INSERT INTO direct_messages(id,sender_role,body,email_status) VALUES($1,$2,$3,$4)
-      ON CONFLICT(id) DO NOTHING RETURNING ${messageFields}`, [body.id, visitor.role, text, visitor.role === 'shery' ? 'pending' : 'not_needed']);
+      ON CONFLICT(id) DO NOTHING RETURNING ${messageFields}`, [body.id, visitor.role, text, 'pending']);
     if (!saved.rowCount) {
       const existing = (await db.query(`SELECT ${messageFields} FROM direct_messages WHERE id=$1`, [body.id])).rows[0];
       if (!existing || existing.sender_role !== visitor.role || existing.body !== text) fail('معرّف الرسالة مستخدم لرسالة أخرى.', 409);
@@ -25,13 +25,13 @@ export async function saveDirectMessage(req, visitor, body) {
 export async function deliverDirectMessageEmail(id, req, visitor, send = sendDirectMessageEmail) {
   const db = getPool();
   const message = (await db.query(`UPDATE direct_messages SET email_status='sending',email_attempt_at=now()
-    WHERE id=$1 AND sender_role='shery' AND (email_status IN ('pending','failed') OR (email_status='sending' AND email_attempt_at<now()-interval '5 minutes'))
+    WHERE id=$1 AND (email_status IN ('pending','failed') OR (email_status='sending' AND email_attempt_at<now()-interval '5 minutes'))
     RETURNING ${messageFields}`, [id])).rows[0];
   if (!message) return (await db.query(`SELECT ${messageFields} FROM direct_messages WHERE id=$1`, [id])).rows[0];
   let messageId;
   try { messageId = await send(message); }
   catch { return (await db.query(`UPDATE direct_messages SET email_status='failed' WHERE id=$1 RETURNING ${messageFields}`, [id])).rows[0]; }
   const saved = (await db.query(`UPDATE direct_messages SET email_status='sent',email_message_id=$2 WHERE id=$1 RETURNING ${messageFields}`, [id, messageId])).rows[0];
-  await appendAudit(db, req, visitor, { id: `direct-email-${id}`, type: 'email', action: 'email_sent', details: { subject: 'رسالة جديدة من شيرين لطارق', messageId: id, providerMessageId: messageId } }).catch(() => {});
+  await appendAudit(db, req, visitor, { id: `direct-email-${id}`, type: 'email', action: 'email_sent', details: { subject: message.sender_role === 'tarek' ? 'رسالة جديدة من طارق لشيرين' : 'رسالة جديدة من شيرين لطارق', messageId: id, providerMessageId: messageId } }).catch(() => {});
   return saved;
 }

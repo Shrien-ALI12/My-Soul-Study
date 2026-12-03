@@ -106,7 +106,7 @@ export default function DirectMessages({ visible, isOpen, onOpen, onClose, onOpe
       if (!data.success || !data.message?.id) throw Error('السيرفر لسه ما أكدش حفظ الرسالة. حاولي تاني.');
       setMessages(previous => merge(previous, [data.message]));
       const empty = { id: crypto.randomUUID(), text: '' }; setDraft(empty); saveDraft(role, empty);
-      setNotice(data.message.email_status === 'sent' ? 'رسالتك اتبعتت لطارق واترسل له تنبيه على إيميله 💌' : owner ? 'ردك اتبعت لشيرين في المحادثة.' : 'رسالتك اتحفظت لطارق. تنبيه الإيميل لسه ما اكتملش؛ تقدري تعيدي إرساله.');
+      setNotice(data.message.email_status === 'sent' ? `رسالتك اتبعتت ${owner ? 'لشيرين واترسل لها تنبيه على إيميلها' : 'لطارق واترسل له تنبيه على إيميله'} 💌` : 'الرسالة اتبعتت في المحادثة. تنبيه الإيميل لسه ما اكتملش؛ ممكن تعيد إرساله.');
       void load();
     } catch (error) { if (version === generation.current) setError(error.message + ' الرسالة محفوظة كمسودة؛ اضغطي إرسال للمحاولة تاني.'); }
     finally {
@@ -132,7 +132,7 @@ export default function DirectMessages({ visible, isOpen, onOpen, onClose, onOpe
     {isOpen && <div className="direct-message-backdrop modal-backdrop fixed inset-0 bg-slate-950/40 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="direct-message-panel modal-panel glass-card" role="dialog" aria-modal="true" tabIndex={-1} aria-label={owner ? 'رسائلك مع شيرين' : 'رسائلك مع طارق'} data-audit-section="الرسائل المباشرة">
         <header className="flex items-center justify-between gap-3 p-4 border-b border-pink-100 shrink-0">
-          <div><h3 className="font-black text-slate-800">{owner ? 'شيرين 💌' : 'رسالة لطارق 💌'}</h3><p className="text-xs text-slate-500 mt-1">{owner ? 'الرسائل اللي بتبعتهالك شيرين من الموقع' : 'اكتبي له هنا، ويوصله تنبيه على إيميله'}</p></div>
+          <div><h3 className="font-black text-slate-800">{owner ? 'شيرين 💌' : 'طارق 💌'}</h3><p className="text-xs text-slate-500 mt-1">الشات بينكم، مع تنبيه Gmail لكل رسالة جديدة</p></div>
           <button onClick={onClose} className="min-h-11 min-w-11 rounded-xl bg-pink-50 text-pink-700 flex items-center justify-center" aria-label="إغلاق الرسائل"><X className="w-5 h-5" /></button>
         </header>
         <div className="flex items-center justify-between gap-2 px-4 py-2 border-b border-pink-100 shrink-0 text-xs">
@@ -148,8 +148,8 @@ export default function DirectMessages({ visible, isOpen, onOpen, onClose, onOpe
             return <article key={message.id} data-direct-message={message.id} className={`max-w-[90%] rounded-2xl p-3 border ${mine ? 'mr-auto bg-pink-50 border-pink-100' : 'ml-auto bg-white border-slate-200'}`}>
               <p dir="auto" className="text-sm text-slate-800 whitespace-pre-wrap break-words leading-relaxed">{message.body}</p>
               <div className="mt-2 text-[10px] text-slate-500 flex flex-wrap items-center gap-2"><time dateTime={message.created_at}>{time(message.created_at)}</time>{mine && <span className="inline-flex items-center gap-1">{message.read_at ? <CheckCheck className="w-3.5 h-3.5 text-emerald-600" /> : <Check className="w-3.5 h-3.5" />}{message.read_at ? 'اتقرت' : 'تم الإرسال'}</span>}</div>
-              {mine && !owner && message.email_status === 'sent' && <p className="mt-1 text-[10px] text-emerald-700">اترسل تنبيه على إيميل طارق</p>}
-              {message.sender_role === 'shery' && ['failed','pending','sending'].includes(message.email_status) && <button disabled={Boolean(retrying)} onClick={() => void retryEmail(message.id)} className="text-xs text-amber-800 underline mt-2 min-h-10">{retrying === message.id ? 'بنحاول الإرسال…' : 'تنبيه الإيميل لم يكتمل — إعادة المحاولة'}</button>}
+              {mine && message.email_status === 'sent' && <p className="mt-1 text-[10px] text-emerald-700">اترسل تنبيه على إيميل {owner ? 'شيرين' : 'طارق'}</p>}
+              {['failed','pending','sending'].includes(message.email_status) && <button disabled={Boolean(retrying)} onClick={() => void retryEmail(message.id)} className="text-xs text-amber-800 underline mt-2 min-h-10">{retrying === message.id ? 'بنحاول الإرسال…' : 'تنبيه الإيميل لم يكتمل — إعادة المحاولة'}</button>}
             </article>;
           })}
         </div>

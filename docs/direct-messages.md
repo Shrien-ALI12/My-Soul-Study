@@ -13,10 +13,11 @@ Retrying the same UUID/body returns the original message; a different body or
 sender cannot reuse it. Both signed roles can read the shared conversation;
 anonymous and other-origin requests are rejected.
 
-After committing an incoming message from Shery, the server immediately sends
-its text to Tarek's email using the existing Gmail/Resend configuration. Recipient
+After committing any new message, the server immediately sends its text to the
+other participant's email using the existing Gmail/Resend configuration. Tarek's recipient
 precedence is `STUDY_MESSAGE_EMAIL_TO`, `STUDY_EMAIL_CC`, `STUDY_TEST_EMAIL`, then
-the existing default owner address. A failed email does not remove the message;
+the existing default owner address. Shery's recipient is `STUDY_EMAIL_TO`, with
+the existing default student address as fallback. A failed email does not remove the message;
 both participants can retry its notification. A confirmed notification is not
 sent again. Resend uses a durable-message idempotency key. Gmail has a stable
 Message-ID, with the same unavoidable acceptance/database-acknowledgment crash
@@ -25,8 +26,9 @@ window documented for reward emails.
 The email links to `/?messages=open`, which opens the conversation after login.
 Replies are sent from the website. Replying to the notification email does not
 add that reply to the website conversation. Tarek's replies appear in Shery's
-conversation, with unread badges and server-backed read receipts; replies do not
-automatically email her.
+conversation, with unread badges and server-backed read receipts; her Gmail gets
+a notification for each new reply. Historical replies marked `not_needed` retain
+that status, so enabling notifications does not email the old conversation.
 
 The open conversation polls for new messages and receipt changes every four
 seconds while the page is visible. Closed widgets request a lightweight unread

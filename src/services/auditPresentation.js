@@ -30,6 +30,7 @@ export function describeAuditEvent(event) {
     email_sent: () => 'إرسال رسالة بريد' + quoted(d.subject || titleOf(d)),
     direct_message_sent: () => 'إرسال رسالة مباشرة إلى ' + (d.recipient === 'tarek' ? 'طارق' : 'شيرين'),
     direct_messages_read: () => `قراءة ${d.count || 0} رسالة مباشرة`,
+    direct_message_removed: () => 'إزالة رسالة الاختبار من المحادثة',
     reward_claimed: () => `استلام مكافأة مقابل ${d.cost || 0} نقطة` + quoted(d.title),
     points_earned: () => `الحصول على ${d.earned} نقطة — ${d.reason || 'نشاط داخل الموقع'}`,
     legacy_import: () => 'نقل سجل قديم من الجهاز', reset: () => 'تصفير النقاط', redeem: () => `استبدال ${d.cost || 0} نقطة بمكافأة` + quoted(d.rewardTitle)

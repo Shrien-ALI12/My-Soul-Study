@@ -46,7 +46,7 @@ try {
   assert.ok(states.body.states.find(message => message.id === id).read_at);
   const replyId = newId();
   const reply = await call('POST', { action: 'send', id: replyId, text: 'رد طارق للاختبار' }, owner);
-  assert.equal(reply.status, 200); assert.equal(reply.body.message.sender_role, 'tarek'); assert.equal(reply.body.message.email_status, 'not_needed');
+  assert.equal(reply.status, 200); assert.equal(reply.body.message.sender_role, 'tarek'); assert.equal(reply.body.message.email_status, 'failed');
   const incoming = await call('GET', null, student, '?after=' + sent.body.message.sequence);
   assert.ok(incoming.body.messages.some(message => message.id === replyId));
   let deliveries = 0;
@@ -54,6 +54,13 @@ try {
   await Promise.all([1,2].map(() => deliverDirectMessageEmail(id, req, visitor, async () => { deliveries++; await new Promise(resolve => setTimeout(resolve, 100)); return 'fake-message-id'; })));
   assert.equal(deliveries, 1);
   await deliverDirectMessageEmail(id, req, visitor, async () => { deliveries++; }); assert.equal(deliveries, 1);
+  let replyDeliveries = 0;
+  const deliveredReply = await deliverDirectMessageEmail(replyId, req, visitor, async message => {
+    replyDeliveries++; assert.equal(message.sender_role, 'tarek'); return 'fake-reply-email';
+  });
+  assert.equal(deliveredReply.email_status, 'sent');
+  await deliverDirectMessageEmail(replyId, req, visitor, async () => { replyDeliveries++; }); assert.equal(replyDeliveries, 1);
+  assert.equal((await call('POST', { action: 'retry-email', id: replyId }, student)).body.message.email_status, 'sent');
   assert.equal((await call('POST', { action: 'retry-email', id }, student)).body.message.email_status, 'sent');
   const audit = await db.query('SELECT actor_role,details FROM audit_logs WHERE event_id=$1', ['direct-' + id]);
   assert.equal(audit.rows[0].actor_role, 'shery'); assert.equal(audit.rows[0].details.message, text);
@@ -67,14 +74,17 @@ try {
   const original = nodemailer.createTransport;
   let mail;
   try {
-    process.env.GMAIL_USER = 'sender@example.com'; process.env.GMAIL_APP_PASSWORD = 'fake-password'; process.env.STUDY_MESSAGE_EMAIL_TO = 'owner@example.com';
+    process.env.GMAIL_USER = 'sender@example.com'; process.env.GMAIL_APP_PASSWORD = 'fake-password'; process.env.STUDY_MESSAGE_EMAIL_TO = 'owner@example.com'; process.env.STUDY_EMAIL_TO = 'student@example.com';
     nodemailer.createTransport = () => ({ sendMail: async message => { mail = message; return { accepted: ['owner@example.com'], rejected: [], messageId: 'fake-smtp' }; } });
     assert.equal(await sendDirectMessageEmail(sent.body.message), 'fake-smtp');
     assert.equal(mail.to, 'owner@example.com'); assert.ok(mail.text.includes(text));
     assert.ok(mail.html.includes('&lt;script&gt;')); assert.ok(!mail.html.includes('<script>'));
     assert.ok(mail.text.includes('?messages=open')); assert.ok(mail.messageId.includes(id));
+    await sendDirectMessageEmail(reply.body.message);
+    assert.equal(mail.to, 'student@example.com'); assert.ok(mail.subject.includes('طارق'));
+    assert.ok(mail.text.includes('رد طارق للاختبار')); assert.ok(mail.html.includes('رسالة من طارق'));
   } finally { nodemailer.createTransport = original; }
-  console.log('PASS: authenticated conversation, cookie-derived sender, retries without duplicate messages/email, durable mail failures, replies, read receipts, pagination, audit records and escaped email notification to Tarek. No real email sent.');
+  console.log('PASS: authenticated conversation, cookie-derived sender, deduplicated email for both participants, correct recipient and sender name in each direction, durable mail failures, read receipts, pagination and audit records. No real email sent.');
 } finally {
   await db.query('DELETE FROM direct_messages WHERE id=ANY($1::uuid[])', [ids]);
   await db.end();
