@@ -66,7 +66,6 @@ export async function rewardAction(req, visitor, body) {
     } else {
       reward = INITIAL_REWARDS.find(item => item.id === body.rewardId);
       if (!reward) fail('المكافأة غير موجودة.');
-      if (rewards.find(item => item.id === reward.id)?.claimed || (await db.query('SELECT id FROM reward_claims WHERE reward_id=$1', [reward.id])).rowCount) fail('المكافأة دي اتسجل استلامها قبل كده.', 409);
       cost = reward.pointsRequired;
       if (progress.points < cost) fail('رصيد النقاط مش كفاية للمكافأة دي.', 409);
     }
@@ -82,11 +81,16 @@ export async function rewardAction(req, visitor, body) {
     }
     if (needed) activities.push({ label: 'رصيد سابق قبل تفعيل سجل أسباب المكافآت', points: needed });
     if (!cost) activities.push({ label: 'هدية لفة عجلة الحظ المتاحة كل 8 ساعات', points: 0 });
-    const receipt = { id: body.id, rewardId: reward.id, title: reward.title, description: reward.description, kind, cost,
+    const ticketCode = `SH-${body.id.slice(0, 8).toUpperCase()}`;
+    const receipt = { id: body.id, ticketCode, rewardId: reward.id, title: reward.title, description: reward.description, kind, cost,
       pointsBefore, pointsAfter: progress.points - cost, activities, claimedAt: new Date().toISOString(), actor: visitor.role };
     progress = { ...progress, points: receipt.pointsAfter };
-    rewards = rewards.map(item => item.id === reward.id ? { ...item, claimed: true } : item);
     await db.query('INSERT INTO reward_claims(id,reward_id,receipt) VALUES($1,$2,$3::jsonb)', [body.id, reward.id, JSON.stringify(receipt)]);
+    const claimedCounts = new Map((await db.query('SELECT reward_id, count(*)::int AS count FROM reward_claims GROUP BY reward_id')).rows.map(r => [r.reward_id, r.count]));
+    rewards = rewards.map(item => {
+      const count = Math.max(claimedCounts.get(item.id) || 0, Number(item.claimCount) || 0, item.claimed ? 1 : 0);
+      return count > 0 ? { ...item, claimed: true, claimCount: count } : item;
+    });
     await appendAudit(db, req, visitor, { id: body.id, type: 'points', action: 'reward_claimed', details: receipt });
     return { claim: { ...receipt, emailStatus: 'pending' }, documents: await documents() };
   });

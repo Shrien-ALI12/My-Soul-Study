@@ -1,10 +1,11 @@
 import React, { useRef, useState } from 'react';
-import { X, Gift, Heart, Check, Sparkles, Coffee, Flower2, UtensilsCrossed } from 'lucide-react';
+import { X, Gift, Heart, Ticket, Sparkles } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import RewardHistory from './RewardHistory.jsx';
 
 export default function RewardsModal({ isOpen, onClose, points, rewards, onClaimReward }) {
   const [busy, setBusy] = useState('');
+  const [latestTicket, setLatestTicket] = useState(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const requests = useRef(new Map());
@@ -12,15 +13,16 @@ export default function RewardsModal({ isOpen, onClose, points, rewards, onClaim
   if (!isOpen) return null;
 
   const handleClaim = async (reward) => {
-    if (inFlight.current || reward.claimed || points < reward.pointsRequired) return;
+    if (inFlight.current || points < reward.pointsRequired) return;
     inFlight.current = true;
     setBusy(reward.id); setError(''); setMessage('');
     if (!requests.current.has(reward.id)) requests.current.set(reward.id, crypto.randomUUID());
     try {
       const { claim } = await onClaimReward(reward.id, requests.current.get(reward.id));
       requests.current.delete(reward.id);
-      confetti({ particleCount: 90, spread: 80 });
-      setMessage(claim.emailStatus === 'sent' ? `مبروك! اتسجل استلام ${claim.title} واترسل تأكيد ليكي ونسخة لطارق 💌` : 'مبروك! استلامك اتسجل والنقاط اتخصمت. تأكيد البريد لسه ما اتبعتش؛ تقدري تعيدي إرساله من سجل المكافآت.');
+      setLatestTicket(claim);
+      confetti({ particleCount: 100, spread: 85 });
+      setMessage(claim.emailStatus === 'sent' ? `مبروك! طلعتلك تذكرة «${claim.title}» واتبعتت على إيميلك ونسخة لطارق 🎟️💌` : 'مبروك! تذكرتك اتحفظت والنقاط اتخصمت. تأكيد البريد لسه ما اتبعتش؛ تقدري تعيدي إرساله من سجل التذاكر.');
     } catch (error) {
       if (error.status && error.status < 500) requests.current.delete(reward.id);
       setError(error.message);
@@ -31,7 +33,7 @@ export default function RewardsModal({ isOpen, onClose, points, rewards, onClaim
 
   return (
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fadeIn">
-      <div role="dialog" aria-modal="true" aria-label="متجر المكافآت" className="modal-panel glass-card bg-white/95 rounded-3xl max-w-xl w-full p-6 sm:p-8 border border-pink-200 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+      <div role="dialog" aria-modal="true" aria-label="متجر المكافآت" className="modal-panel glass-card bg-white/95 rounded-3xl max-w-2xl w-full p-6 sm:p-8 border border-pink-200 shadow-2xl relative max-h-[90vh] overflow-y-auto">
         
         {/* Close button */}
         <button
@@ -44,14 +46,14 @@ export default function RewardsModal({ isOpen, onClose, points, rewards, onClaim
 
         {/* Header */}
         <div className="text-center mb-6">
-          <div className="inline-flex p-3 rounded-2xl bg-gradient-to-tr from-pink-400 to-rose-300 text-white mb-2 shadow-md shadow-pink-200">
+          <div className="inline-flex p-3 rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-500 text-white mb-2 shadow-md shadow-pink-200">
             <Gift className="w-6 h-6" />
           </div>
           <h3 className="text-xl sm:text-2xl font-black text-slate-800">
             متجر مكافآتي ليكي يا روح قلبي 🎁❤️
           </h3>
           <p className="text-xs text-rose-500 font-medium mt-0.5">
-            كل ما تذاكري وتحلي وتجمعي قلوب، بتصرفيها في هدايا وخروجات حقيقية هنفذهالك من عيوني!
+            كل ما تذاكري وتحلي وتجمعي قلوب، بتصرفيها في تذاكر هدايا وخروجات حقيقية هنفذهالك من عيوني!
           </p>
 
           <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-pink-50 border border-pink-200 text-pink-700 font-bold text-sm">
@@ -60,23 +62,52 @@ export default function RewardsModal({ isOpen, onClose, points, rewards, onClaim
           </div>
         </div>
 
-        <p className="text-xs text-slate-500 mb-4">إجابة مراجعة صحيحة: ٢٠ نقطة • تدريب امتحان: ١٠ • كل إجابة صحيحة في الامتحان: ١٥ • إتقان كارت: ١٥ • جلسة تركيز: ٢٥. الرصيد بيتجدد كل ٨ ساعات، والمكافأة الواحدة تُستلم مرة واحدة.</p>
-        {message && <p role="status" className="rounded-xl bg-emerald-50 p-3 mb-4 text-sm text-emerald-800">{message}</p>}
-        {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 mb-4 text-sm text-rose-800">{error}</p>}
+        <p className="text-xs text-slate-500 mb-4 leading-relaxed">
+          إجابة مراجعة صحيحة: ٢٠ نقطة • تدريب امتحان: ١٠ • كل إجابة صحيحة في الامتحان: ١٥ • إتقان كارت: ١٥ • جلسة تركيز: ٢٥.
+          الرصيد بيتجدد كل ٨ ساعات، و<strong>تقدري تشتري نفس الهدية أكتر من مرة</strong> مادام معاكي النقط وهيطلعلك بيها تذكرة هدية رسمية 🎟️✨
+        </p>
+
+        {/* Instant VIP Gift Ticket after claiming */}
+        {latestTicket && (
+          <div className="mb-5 rounded-3xl border-2 border-pink-300 bg-white shadow-lg overflow-hidden animate-fadeIn">
+            <div className="bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white px-5 py-4 text-center space-y-1">
+              <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/20 text-xs font-bold">
+                <Ticket className="w-3.5 h-3.5" />
+                <span>تذكرة هدية رسمية • VIP GIFT TICKET</span>
+              </div>
+              <h4 className="text-base sm:text-lg font-black">{latestTicket.title}</h4>
+              <p className="text-xs text-pink-100">{latestTicket.description}</p>
+            </div>
+            <div className="px-5 py-3 border-t-2 border-dashed border-pink-200 bg-pink-50/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-pink-700" dir="ltr">
+                #{latestTicket.ticketCode || `SH-${String(latestTicket.id || '').slice(0, 8).toUpperCase()}`}
+              </span>
+              <span className="font-bold text-slate-700">
+                خُصم {latestTicket.cost} نقطة • المتبقي: {latestTicket.pointsAfter} نقطة
+              </span>
+              <span className="font-bold text-emerald-700">
+                صالحة للتنفيذ من طارق 💍
+              </span>
+            </div>
+          </div>
+        )}
+
+        {message && <p role="status" className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 mb-4 text-sm text-emerald-800">{message}</p>}
+        {error && <p role="alert" className="rounded-xl bg-rose-50 border border-rose-200 p-3 mb-4 text-sm text-rose-800">{error}</p>}
+
         {/* Rewards List */}
         <div className="space-y-3.5">
           {rewards.map((reward) => {
             const canAfford = points >= reward.pointsRequired;
+            const timesClaimed = Number(reward.claimCount) || (reward.claimed ? 1 : 0);
 
             return (
               <div
                 key={reward.id}
                 className={`p-4 sm:p-5 rounded-2xl border transition-all flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 ${
-                  reward.claimed
-                    ? 'bg-slate-50 border-slate-200 opacity-60'
-                    : canAfford
-                      ? 'bg-gradient-to-r from-pink-50/90 to-rose-50/70 border-pink-300 shadow-2xs hover:shadow-xs'
-                      : 'bg-white border-pink-100 opacity-80'
+                  canAfford
+                    ? 'bg-gradient-to-r from-pink-50/90 to-rose-50/70 border-pink-300 shadow-2xs hover:shadow-xs'
+                    : 'bg-white border-pink-100 opacity-85'
                 }`}
               >
                 <div className="flex-1">
@@ -84,9 +115,9 @@ export default function RewardsModal({ isOpen, onClose, points, rewards, onClaim
                     <h4 className="text-sm sm:text-base font-bold text-slate-800">
                       {reward.title}
                     </h4>
-                    {reward.claimed && (
+                    {timesClaimed > 0 && (
                       <span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-md font-bold">
-                        تم الصرف ✓
+                        استلمتيها {timesClaimed === 1 ? 'مرة' : `${timesClaimed} مرات`} ✓
                       </span>
                     )}
                   </div>
@@ -100,26 +131,26 @@ export default function RewardsModal({ isOpen, onClose, points, rewards, onClaim
                 </div>
 
                 <div className="self-end sm:shrink-0">
-                  {reward.claimed ? (
-                    <button
-                      disabled
-                      className="px-4 py-2 rounded-xl bg-slate-200 text-slate-400 text-xs font-bold cursor-not-allowed"
-                    >
-                      استلمتيها
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => handleClaim(reward)}
-                      disabled={!canAfford || Boolean(busy)}
-                      className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                        canAfford
-                          ? 'bg-gradient-to-r from-pink-500 to-rose-400 hover:from-pink-600 hover:to-rose-500 text-white shadow-sm shadow-pink-200 hover:scale-105 cursor-pointer'
-                          : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
-                      }`}
-                    >
-                      {busy === reward.id ? 'جاري تأكيد الاستلام…' : canAfford ? 'استلام المكافأة 🎁' : `ناقصك ${reward.pointsRequired - points} نقطة`}
-                    </button>
-                  )}
+                  <button
+                    onClick={() => handleClaim(reward)}
+                    disabled={!canAfford || Boolean(busy)}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1.5 ${
+                      canAfford
+                        ? 'bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white shadow-sm shadow-pink-200 hover:scale-105 cursor-pointer'
+                        : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+                    }`}
+                  >
+                    {busy === reward.id ? (
+                      <span>جاري إصدار التذكرة…</span>
+                    ) : canAfford ? (
+                      <>
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>{timesClaimed > 0 ? 'اصرفي تذكرة تانية 🎟️' : 'احصلي على التذكرة 🎟️'}</span>
+                      </>
+                    ) : (
+                      <span>ناقصك {reward.pointsRequired - points} نقطة</span>
+                    )}
+                  </button>
                 </div>
               </div>
             );
@@ -129,7 +160,7 @@ export default function RewardsModal({ isOpen, onClose, points, rewards, onClaim
         <RewardHistory />
         {/* Footer note */}
         <div className="mt-6 text-center text-xs text-slate-400 font-medium">
-          استلامك بيتسجل لطارق بتفاصيل النقاط والأنشطة، وبيتبعتهالك تأكيد على البريد لترتيب الهدية ❤️
+          كل هدية بتتحول لتذكرة رسمية بتوصل لإيميلك ونسخة لطارق لترتيب تنفيذها فوراً ❤️🎟️
         </div>
       </div>
     </div>

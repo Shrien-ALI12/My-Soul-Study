@@ -27,39 +27,49 @@ try {
   const cookie = login.headers['Set-Cookie'].split(';')[0];
   assert.equal((await request(api, 'GET', null)).status, 401);
   assert.equal((await request(api, 'GET', null, cookie, 'https://other.example')).status, 403);
-  await reset(0);
+  await reset(100);
   const earn = { action: 'earn', id: randomUUID(), source: 'memory', points: 50, context: { title: 'Memory fixture', detail: 'Completed all pairs' } };
   ids.push(earn.id);
   for (let index = 0; index < 2; index++) {
     const response = await request(api, 'POST', earn, cookie);
     assert.equal(response.status, 200, response.body?.error);
-    assert.equal(response.body.documents.progress.value.points, 50);
+    assert.equal(response.body.documents.progress.value.points, 150);
   }
   assert.equal((await request(api, 'POST', { ...earn, id: randomUUID(), points: 50000 }, cookie)).status, 400);
   assert.equal((await request(api, 'POST', { ...earn, id: randomUUID(), source: '__proto__' }, cookie)).status, 400);
   const claimId = randomUUID(); ids.push(claimId);
   const claimed = await request(api, 'POST', { action: 'claim', id: claimId, rewardId: 'rew-6', cost: 0 }, cookie);
   assert.equal(claimed.status, 200, claimed.body?.error);
-  assert.equal(claimed.body.claim.cost, 50, 'Server owns price');
+  assert.equal(claimed.body.claim.cost, 150, 'Server owns tripled price');
+  assert.ok(claimed.body.claim.ticketCode?.startsWith('SH-'), 'Ticket code generated');
   assert.equal(claimed.body.documents.progress.value.points, 0);
   assert.equal(claimed.body.claim.activities[0].context.title, 'Memory fixture');
   assert.equal(claimed.body.claim.emailStatus, 'failed', 'Mail failure cannot report sent or roll back claim');
   assert.equal((await request(documents, 'POST', { action: 'save', key: 'progress', revision: claimed.body.documents.progress.revision, value: { points: 999, resetAt: Date.now() } }, cookie)).status, 400, 'Old clients cannot refund a committed spend');
   const retry = await request(api, 'POST', { action: 'claim', id: claimId, rewardId: 'rew-6' }, cookie);
   assert.equal(retry.status, 200); assert.equal(retry.body.documents.progress.value.points, 0);
+  // Insufficient balance rejects a second claim of rew-6
   assert.equal((await request(api, 'POST', { action: 'claim', id: randomUUID(), rewardId: 'rew-6' }, cookie)).status, 409);
   assert.equal((await request(api, 'POST', { action: 'claim', id: randomUUID(), rewardId: 'rew-1' }, cookie)).status, 409);
+  // Sufficient balance ALLOWS claiming the same reward (rew-6) again!
+  await reset(150);
+  const secondClaimId = randomUUID(); ids.push(secondClaimId);
+  const secondClaim = await request(api, 'POST', { action: 'claim', id: secondClaimId, rewardId: 'rew-6' }, cookie);
+  assert.equal(secondClaim.status, 200, 'Same reward can be claimed again when points are sufficient');
+  assert.equal(secondClaim.body.documents.progress.value.points, 0);
+  assert.equal(secondClaim.body.documents.rewards.value.find(item => item.id === 'rew-6').claimCount, 2);
   let sends = 0;
   const req = { headers: { host: 'localhost:4176' } }, visitor = { id: 'fixture-session', role: 'shery' };
-  assert.equal(await deliverRewardEmail(claimId, req, visitor, async receipt => { sends++; assert.equal(receipt.cost, 50); return 'fake-message'; }), 'sent');
+  assert.equal(await deliverRewardEmail(claimId, req, visitor, async receipt => { sends++; assert.equal(receipt.cost, 150); return 'fake-message'; }), 'sent');
   await deliverRewardEmail(claimId, req, visitor, async () => { sends++; });
   assert.equal(sends, 1, 'An acknowledged delivery cannot be resent');
-  await reset(100);
+  await reset(300);
   const concurrent = await Promise.all([1, 2].map(() => { const id = randomUUID(); ids.push(id); return request(api, 'POST', { action: 'claim', id, rewardId: 'rew-7' }, cookie); }));
   assert.deepEqual(concurrent.map(result => result.status).sort(), [200, 409]);
   const stored = (await db.query("SELECT value,revision FROM study_documents WHERE key='rewards'")).rows[0];
   const staleSave = await request(documents, 'POST', { action: 'save', key: 'rewards', revision: stored.revision, value: [] }, cookie);
   assert.equal(staleSave.status, 200); assert.equal(staleSave.body.document.value.find(item => item.id === 'rew-7').claimed, true);
+  assert.equal(staleSave.body.document.value.find(item => item.id === 'rew-6').claimCount, 2);
   await reset(100);
   const spinId = randomUUID(); ids.push(spinId);
   const spin = await request(api, 'POST', { action: 'spin', id: spinId }, cookie);

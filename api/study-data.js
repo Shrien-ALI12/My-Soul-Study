@@ -52,9 +52,12 @@ export default api(async (req, res) => {
     if (key === 'progress' && body.action === 'save' &&
       (await db.query('SELECT 1 FROM reward_earnings UNION ALL SELECT 1 FROM reward_claims LIMIT 1')).rowCount) fail('النقاط بتتحفظ من نظام المكافآت. حدّث الصفحة وحاول تاني.', 400);
     if (key === 'rewards') {
-      const receipts = new Set((await db.query('SELECT reward_id FROM reward_claims')).rows.map(row => row.reward_id));
-      value = mergeRewards(value).map(item => ({ ...item, claimed: receipts.has(item.id) || Boolean(current?.value?.find(old => old.id === item.id)?.claimed) ||
-        (body.action === 'migrate' && item.claimed) }));
+      const counts = new Map((await db.query('SELECT reward_id, count(*)::int AS count FROM reward_claims GROUP BY reward_id')).rows.map(row => [row.reward_id, row.count]));
+      value = mergeRewards(value).map(item => {
+        const old = current?.value?.find(entry => entry.id === item.id);
+        const claimCount = Math.max(counts.get(item.id) || 0, Number(old?.claimCount) || 0, old?.claimed ? 1 : 0, body.action === 'migrate' && item.claimed ? 1 : 0);
+        return { ...item, claimed: claimCount > 0, claimCount };
+      });
     }
     const tombstones = [...new Set([...(current?.tombstones || []), ...deletedPaths(current?.value, value)])];
     const saved = await db.query(`INSERT INTO study_documents(key,value,tombstones) VALUES($1,$2::jsonb,$3::jsonb)
