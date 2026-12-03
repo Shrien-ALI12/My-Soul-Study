@@ -2,24 +2,24 @@
    filled controls must not use the same inverted color scale. */
 :root {
   color-scheme: light;
-  --page: #fff7fa;
+  --page: #fff5f3;
   --surface: #ffffff; --surface-rgb: 255, 255, 255;
-  --surface-muted: #f8f5f8; --surface-muted-rgb: 248, 245, 248;
-  --surface-raised: #f1edf3; --surface-raised-rgb: 241, 237, 243;
-  --nav-surface: #fffafdeF;
-  --ink: #1e293b;
-  --ink-secondary: #334155;
-  --ink-muted: #526176;
-  --outline: #e5c9d8;
-  --field-outline: #9b8798;
+  --surface-muted: #fff0ef; --surface-muted-rgb: 255, 240, 239;
+  --surface-raised: #fde4e8; --surface-raised-rgb: 253, 228, 232;
+  --nav-surface: #fff8f6ef;
+  --ink: #3b2a3a;
+  --ink-secondary: #4d3a4c;
+  --ink-muted: #6b5468;
+  --outline: #f4cfd8;
+  --field-outline: #a58494;
   --scrollbar: #be185d;
   --scrollbar-hover: #9d174d;
   --diagram-ink: #334155;
   --diagram-muted: #64748b;
   --focus: #be185d;
-  --pink-tint: #fff0f7; --pink-tint-rgb: 255, 240, 247; --pink-soft: #fce0ed; --pink-soft-rgb: 252, 224, 237; --pink-ink: #9d174d; --pink-strong: #9d174d; --pink-hover: #831843; --pink-outline: #fce0ed;
-  --rose-tint: #fff1f2; --rose-tint-rgb: 255, 241, 242; --rose-soft: #ffe1e6; --rose-soft-rgb: 255, 225, 230; --rose-ink: #9f1239; --rose-strong: #9f1239; --rose-hover: #881337; --rose-outline: #ffe1e6;
-  --purple-tint: #faf5ff; --purple-tint-rgb: 250, 245, 255; --purple-soft: #f0e6ff; --purple-soft-rgb: 240, 230, 255; --purple-ink: #6b21a8; --purple-strong: #7e22ce; --purple-hover: #581c87; --purple-outline: #f0e6ff;
+  --pink-tint: #fff0f5; --pink-tint-rgb: 255, 240, 245; --pink-soft: #fde1ec; --pink-soft-rgb: 253, 225, 236; --pink-ink: #9d174d; --pink-strong: #b11457; --pink-hover: #9e114d; --pink-outline: #f4cfd8;
+  --rose-tint: #fff1f2; --rose-tint-rgb: 255, 241, 242; --rose-soft: #ffe1e6; --rose-soft-rgb: 255, 225, 230; --rose-ink: #9f1239; --rose-strong: #b6113a; --rose-hover: #a10f33; --rose-outline: #ffe1e6;
+  --purple-tint: #faf5ff; --purple-tint-rgb: 250, 245, 255; --purple-soft: #f0e6ff; --purple-soft-rgb: 240, 230, 255; --purple-ink: #7e22ce; --purple-strong: #9333ea; --purple-hover: #7e22ce; --purple-outline: #f0e6ff;
   --emerald-tint: #ecfdf5; --emerald-tint-rgb: 236, 253, 245; --emerald-soft: #d1fae5; --emerald-soft-rgb: 209, 250, 229; --emerald-ink: #065f46; --emerald-strong: #047857; --emerald-hover: #064e3b; --emerald-outline: #d1fae5;
   --teal-tint: #f0fdfa; --teal-soft: #ccfbf1; --teal-soft-rgb: 204, 251, 241; --teal-ink: #115e59; --teal-strong: #0f766e; --teal-hover: #134e4a; --teal-outline: #ccfbf1;
   --amber-tint: #fffbeb; --amber-tint-rgb: 255, 251, 235; --amber-soft: #fef3c7; --amber-ink: #92400e; --amber-strong: #b45309; --amber-hover: #78350f; --amber-outline: #fef3c7;
@@ -31,24 +31,24 @@
 }
 html.dark {
   color-scheme: dark;
-  --page: #0b1020;
-  --surface: #151e30; --surface-rgb: 21, 30, 48;
-  --surface-muted: #1b263a; --surface-muted-rgb: 27, 38, 58;
-  --surface-raised: #243149; --surface-raised-rgb: 36, 49, 73;
-  --nav-surface: #101828f5;
-  --ink: #f1f5f9;
-  --ink-secondary: #dce4f0;
-  --ink-muted: #b1bed0;
-  --outline: #46536c;
-  --field-outline: #71829d;
-  --scrollbar: #a85580;
+  --page: #1f1730;
+  --surface: #2a2040; --surface-rgb: 42, 32, 64;
+  --surface-muted: #33284d; --surface-muted-rgb: 51, 40, 77;
+  --surface-raised: #3d3059; --surface-raised-rgb: 61, 48, 89;
+  --nav-surface: #1f1730f5;
+  --ink: #f6eefb;
+  --ink-secondary: #e6d9f1;
+  --ink-muted: #cdbfdc;
+  --outline: #5a456f;
+  --field-outline: #8a74a3;
+  --scrollbar: #8a5fa8;
   --scrollbar-hover: #f9a8d4;
   --diagram-ink: #e2e8f0;
   --diagram-muted: #aebed3;
   --focus: #f9a8d4;
-  --pink-tint: #2c1c30; --pink-tint-rgb: 44, 28, 48; --pink-soft: #332a3e; --pink-soft-rgb: 51, 42, 62; --pink-ink: #f9a8d4; --pink-outline: #73415e;
-  --rose-tint: #301d29; --rose-tint-rgb: 48, 29, 41; --rose-soft: #362b39; --rose-soft-rgb: 54, 43, 57; --rose-ink: #fda4af; --rose-outline: #79424f;
-  --purple-tint: #261e3c; --purple-tint-rgb: 38, 30, 60; --purple-soft: #2e2c47; --purple-soft-rgb: 46, 44, 71; --purple-ink: #d8b4fe; --purple-outline: #614b84;
+  --pink-tint: #3a2347; --pink-tint-rgb: 58, 35, 71; --pink-soft: #332a3e; --pink-soft-rgb: 51, 42, 62; --pink-ink: #fbb6d6; --pink-strong: #b11457; --pink-hover: #9e114d; --pink-outline: #6e4a82;
+  --rose-tint: #301d29; --rose-tint-rgb: 48, 29, 41; --rose-soft: #362b39; --rose-soft-rgb: 54, 43, 57; --rose-ink: #fda4af; --rose-strong: #b6113a; --rose-hover: #a10f33; --rose-outline: #79424f;
+  --purple-tint: #261e3c; --purple-tint-rgb: 38, 30, 60; --purple-soft: #2e2c47; --purple-soft-rgb: 46, 44, 71; --purple-ink: #ddd0ff; --purple-strong: #7c3aed; --purple-hover: #6d28d9; --purple-outline: #614b84;
   --emerald-tint: #112f2c; --emerald-tint-rgb: 17, 47, 44; --emerald-soft: #1f393b; --emerald-soft-rgb: 31, 57, 59; --emerald-ink: #6ee7b7; --emerald-outline: #356b5c;
   --teal-tint: #153137; --teal-soft: #223a44; --teal-soft-rgb: 34, 58, 68; --teal-ink: #5eead4; --teal-outline: #356b6b;
   --amber-tint: #34291c; --amber-tint-rgb: 52, 41, 28; --amber-soft: #39342f; --amber-ink: #fcd34d; --amber-outline: #80653d;
@@ -273,6 +273,7 @@ html.dark [class~="dark:text-slate-200"],
 :root [class~="text-amber-500"],
 :root [class~="text-amber-700"],
 :root [class~="text-amber-800"] { color: var(--amber-ink); }
+:root [class~="text-amber-900"] { color: var(--amber-ink); }
 :root [class~="hover:text-rose-600"]:hover,
 :root [class~="text-rose-400"],
 :root [class~="text-rose-500"],

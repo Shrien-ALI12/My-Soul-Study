@@ -8,7 +8,7 @@
 
     <!-- PWA & Mobile Web App Meta Tags -->
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#fff7fa" />
+    <meta name="theme-color" content="#fff5f3" />
     <script>
       // Set the palette before the first paint, including the private gate.
       (() => {
@@ -18,7 +18,7 @@
         document.documentElement.classList.toggle('dark', Boolean(dark));
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
         document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-        document.querySelector('meta[name="theme-color"]').content = dark ? '#0b1020' : '#fff7fa';
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#1f1730' : '#fff5f3';
       })();
     </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />

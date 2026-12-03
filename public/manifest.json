@@ -4,7 +4,7 @@
   "description": "منصة مذاكرة ودعم تمهيدي ماجستير الكيمياء العضوية لـ شيرين روح قلب طارق",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fff1f2",
+  "background_color": "#fff5f3",
   "theme_color": "#f43f5e",
   "orientation": "portrait-primary",
   "dir": "rtl",

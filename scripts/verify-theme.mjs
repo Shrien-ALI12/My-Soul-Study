@@ -26,12 +26,12 @@ for (const { saved, system, blocked, expected } of [
   assert.equal(getPreferredTheme(), expected, 'React and first paint agree');
   applyTheme('dark');
   assert.ok(activeClasses.has('dark'));
-  assert.equal(meta.content, '#0b1020');
+  assert.equal(meta.content, '#1f1730');
   applyTheme('light');
   assert.ok(!activeClasses.has('dark'));
   assert.equal(root.dataset.theme, 'light');
   assert.equal(root.style.colorScheme, 'light');
-  assert.equal(meta.content, '#fff7fa');
+  assert.equal(meta.content, '#fff5f3');
   count++;
 }
 console.log(`PASS: ${count} theme preference cases, first-paint consistency and toggling with blocked storage.`);

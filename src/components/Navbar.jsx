@@ -57,7 +57,7 @@ export default function Navbar({
           <button
             type="button"
             onClick={onToggleDarkMode}
-            className="flex min-h-10 min-w-10 sm:min-h-11 sm:min-w-11 items-center justify-center gap-1.5 rounded-xl border border-pink-200 dark:border-slate-700 bg-white/90 dark:bg-slate-800 text-slate-700 dark:text-amber-300 hover:bg-pink-50 dark:hover:bg-slate-700 px-2.5 text-xs font-bold transition-all shadow-2xs cursor-pointer"
+            className="flex min-h-10 min-w-10 sm:min-h-11 sm:min-w-11 items-center justify-center gap-1.5 rounded-xl border border-pink-200 dark:border-[var(--outline)] bg-white/90 dark:bg-[var(--surface-raised)] text-slate-700 dark:text-[var(--amber-ink)] hover:bg-pink-50 dark:hover:bg-[var(--surface-muted)] px-2.5 text-xs font-bold transition-all shadow-2xs cursor-pointer"
             title={isDarkMode ? 'التبديل إلى الوضع النهاري ☀️' : 'التبديل إلى الوضع الليلي 🌙'}
             aria-label="تبديل الوضع الليلي والنهاري"
             aria-pressed={isDarkMode}
@@ -88,7 +88,7 @@ export default function Navbar({
           <button
             type="button"
             onClick={() => { setIsMenuOpen(false); onOpenRewards(); }}
-            className="flex min-h-10 sm:min-h-11 items-center justify-center gap-1.5 rounded-xl border border-pink-200 dark:border-slate-700 bg-gradient-to-r from-pink-50 to-rose-100/70 dark:from-pink-950/60 dark:to-rose-900/60 px-2.5 text-sm font-bold text-pink-700 dark:text-pink-300 hover:from-pink-100 hover:to-rose-200/80 sm:px-3.5 cursor-pointer shadow-2xs"
+            className="flex min-h-10 sm:min-h-11 items-center justify-center gap-1.5 rounded-xl border border-pink-200 dark:border-[var(--outline)] bg-gradient-to-r from-pink-50 to-rose-100/70 dark:from-[var(--pink-tint)] dark:to-[var(--rose-tint)] px-2.5 text-sm font-bold text-pink-700 dark:text-[var(--pink-ink)] hover:from-pink-100 hover:to-rose-200/80 sm:px-3.5 cursor-pointer shadow-2xs"
             title="متجر مكافآت طارق"
             aria-label={`متجر المكافآت، رصيدك ${points} نقطة`}
           >
@@ -103,7 +103,7 @@ export default function Navbar({
             aria-expanded={isMenuOpen}
             aria-controls="site-tools"
             aria-label={isMenuOpen ? 'إغلاق قائمة الأدوات' : 'فتح قائمة الأدوات'}
-            className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl border border-pink-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-pink-700 dark:text-pink-400 hover:bg-pink-50 dark:hover:bg-slate-700 xl:hidden cursor-pointer shadow-2xs"
+            className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl border border-pink-200 dark:border-[var(--outline)] bg-white dark:bg-[var(--surface-raised)] text-pink-700 dark:text-[var(--pink-ink)] hover:bg-pink-50 dark:hover:bg-[var(--surface-muted)] xl:hidden cursor-pointer shadow-2xs"
           >
             {isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -112,7 +112,7 @@ export default function Navbar({
         {/* Tools Bar - Responsive & Graceful wrapping */}
         <div
           id="site-tools"
-          className={`${isMenuOpen ? 'grid' : 'hidden'} w-full grid-cols-2 gap-2 border-t border-pink-100 dark:border-slate-800 pt-3 sm:grid-cols-3 xl:flex xl:w-auto xl:flex-wrap xl:border-0 xl:pt-0`}
+          className={`${isMenuOpen ? 'grid' : 'hidden'} w-full grid-cols-2 gap-2 border-t border-pink-100 dark:border-[var(--outline)] pt-3 sm:grid-cols-3 xl:flex xl:w-auto xl:flex-wrap xl:border-0 xl:pt-0`}
         >
           {tools.map(({ label, title, icon: Icon, onClick, highlight, count }) => (
             <button
@@ -123,10 +123,10 @@ export default function Navbar({
               className={`flex min-h-10 sm:min-h-11 items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap shadow-2xs ${
                 highlight
                   ? 'border-emerald-400 bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 text-white hover:opacity-95 shadow-xs'
-                  : 'border-pink-200 dark:border-slate-700 bg-white/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-pink-50 dark:hover:bg-slate-700 hover:text-pink-600 dark:hover:text-pink-300'
+                  : 'border-pink-200 dark:border-[var(--outline)] bg-white/90 dark:bg-[var(--surface-raised)] text-slate-700 dark:text-[var(--ink-secondary)] hover:bg-pink-50 dark:hover:bg-[var(--surface-muted)] hover:text-pink-600 dark:hover:text-[var(--pink-ink)]'
               }`}
             >
-              <Icon className={`h-3.5 w-3.5 shrink-0 ${highlight ? 'text-white' : 'text-pink-500 dark:text-pink-400'}`} />
+              <Icon className={`h-3.5 w-3.5 shrink-0 ${highlight ? 'text-white' : 'text-pink-500 dark:text-[var(--pink-ink)]'}`} />
               <span>{label}</span>
               {count > 0 && <span className="min-w-5 rounded-full bg-pink-500 px-1 text-[10px] text-white">{count}</span>}
             </button>

@@ -14,7 +14,7 @@ export function applyTheme(theme) {
   root.classList.toggle('dark', dark);
   root.dataset.theme = dark ? 'dark' : 'light';
   root.style.colorScheme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0b1020' : '#fff7fa');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#1f1730' : '#fff5f3');
   try { localStorage.setItem(THEME_STORAGE_KEY, dark ? 'dark' : 'light'); }
   catch { /* Updating the page must not depend on a successful storage write. */ }
 }
