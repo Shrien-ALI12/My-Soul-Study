@@ -327,7 +327,7 @@ export default function DoctorEssayExamModal({
                         </span>
                         <div>
                           <p className="text-xs sm:text-sm font-bold text-slate-800 line-clamp-1">{q.question_ar}</p>
-                          <span className="text-[10px] text-slate-400">{q.topic || 'الكيمياء الفراغية'} • ص {q.ideal_answer?.source_page || q.source_page || '-'}</span>
+                          <span className="text-[10px] text-slate-400">{q.topic || 'الكيمياء العضوية'} • {q.ideal_answer?.source_locator ? `س ${q.sourceQuestionNumber}` : `${q.ideal_answer?.source_label || 'ص'} ${q.ideal_answer?.source_page || q.source_page || '-'}`}</span>
                         </div>
                       </div>
                       <div className="shrink-0 text-left">
@@ -694,10 +694,10 @@ export default function DoctorEssayExamModal({
                     </button>
                   </div>
 
-                  {currentQ.ideal_answer?.source_file && <div className="text-xs text-slate-500 space-y-1"><p>المصدر:</p><p dir="ltr" className="break-words text-left">{currentQ.ideal_answer.source_file}</p><p>صفحات PDF: <bdi dir="ltr">{currentQ.ideal_answer.source_pages || currentQ.ideal_answer.source_page}</bdi></p></div>}
+                  {currentQ.ideal_answer?.source_file && <div className="text-xs text-slate-500 space-y-1"><p>المصدر:</p><p dir="ltr" className="break-words text-left">{currentQ.ideal_answer.source_file}</p>{currentQ.ideal_answer.source_locator ? <p dir="ltr" className="text-left break-words">{currentQ.ideal_answer.source_locator}</p> : <p>{currentQ.ideal_answer.source_label || 'صفحات PDF'}: <bdi dir="ltr">{currentQ.ideal_answer.source_pages || currentQ.ideal_answer.source_page}</bdi></p>}</div>}
                   {/* Key Rubric Points */}
                   <div className="space-y-1.5">
-                    <span className="text-[11px] font-bold text-slate-600">المعايير الخمسة المطلوبة للإجابة النموذجية:</span>
+                    <span className="text-[11px] font-bold text-slate-600">نقاط مراجعة الإجابة النموذجية:</span>
                     <ol className="text-xs space-y-1 text-slate-700 pr-4 list-decimal">
                       {currentQ.ideal_answer?.key_points?.map((pt, idx) => (
                         <li key={idx} className="leading-relaxed">{pt}</li>

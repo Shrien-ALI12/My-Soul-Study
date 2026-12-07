@@ -89,7 +89,7 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
         </div>
       </header>
 
-      {isWagdyDoctor && <StudyRoadmap files={files} selectedFile={selectedFile} study={study} onSelect={openStudyFile} />}
+      {(isWagdyDoctor || files.some(file => file.study?.studyPlan)) && <StudyRoadmap files={files} selectedFile={selectedFile} study={study} onSelect={openStudyFile} doctorLabel={isWagdyDoctor ? 'دكتور وجدي' : course.nameAr} />}
       {/* Doctor Hany Ibrahim Guidance & Roadmap Banner */}
       {isHanyDoctor && (
         <div className="rounded-3xl p-5 sm:p-7 bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white shadow-xl shadow-pink-200/50 space-y-4">

@@ -11,7 +11,7 @@ export default function FileStudyPlan({ study, onOpenPdf, onStartExam }) {
       <h4 className="text-lg font-black text-slate-800">تذاكري {study.title} إزاي؟</h4>
       <p className="text-sm text-slate-700 leading-relaxed">{plan.focus}</p>
       <p className="text-xs text-slate-500 leading-relaxed">ابدئي بجلسة <bdi dir="ltr" className="whitespace-nowrap">40–50</bdi> دقيقة وراحة 10 دقائق. وزعي المراحل على وقتك، وخدي أكتر من جلسة للمرحلة لو احتجتي. اقرئي العربي، ثم الإنجليزي، وبعدها اشرحي الفكرة بصوتك بالعربي واكتبي المصطلح أو القانون بالإنجليزي.</p>
-      <button type="button" onClick={onOpenPdf} className="inline-flex items-center gap-2 min-h-11 px-3 rounded-xl border border-pink-200 text-pink-700 text-xs font-bold"><FileText className="w-4 h-4" />بصي على PDF الأصلي الأول</button>
+      <button type="button" onClick={onOpenPdf} className="inline-flex items-center gap-2 min-h-11 px-3 rounded-xl border border-pink-200 text-pink-700 text-xs font-bold"><FileText className="w-4 h-4" />{study.pageLabel === 'شريحة' ? 'بصي على العرض الأصلي الأول' : 'بصي على PDF الأصلي الأول'}</button>
     </header>
     <ol className="space-y-3">
       {plan.sessions.map((session, index) => {

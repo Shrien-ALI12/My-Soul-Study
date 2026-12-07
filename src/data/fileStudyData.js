@@ -2,6 +2,9 @@ import { SOAP_QUESTIONS, SOAP_FLASHCARDS } from './soapQuestionBank.js';
 import { HANY_STEREOCHEMISTRY_QUESTIONS } from './hanyStereoQuestions.js';
 import { HANY_STEREO_ESSAY_QUESTIONS } from './hanyStereoEssayQuestions.js';
 import { WAGDY_STUDY_DATA } from './wagdy/index.js';
+import { REMAINING_STUDY_DATA } from './remaining/index.js';
+import { preserveStudy } from './remaining/buildPack.js';
+import { soapBankEssays } from './remaining/soapBank.js';
 
 // Every pack belongs to one Drive file. Questions authored for the site are
 // revision exercises, not a claim that they are official exam questions.
@@ -367,3 +370,10 @@ if (FILE_STUDY_DATA[hanyStereoId]) {
   FILE_STUDY_DATA[hanyStereoId].questions = HANY_STEREOCHEMISTRY_QUESTIONS;
   FILE_STUDY_DATA[hanyStereoId].essayQuestions = HANY_STEREO_ESSAY_QUESTIONS;
 }
+
+// Add to the existing study material: keep all original questions, cards and
+// reviews, including the exact imported soap-bank questions and answer key.
+for (const [fileId, expanded] of Object.entries(REMAINING_STUDY_DATA)) {
+  FILE_STUDY_DATA[fileId] = preserveStudy(FILE_STUDY_DATA[fileId], expanded);
+}
+FILE_STUDY_DATA[soapBankId].essayQuestions = soapBankEssays;

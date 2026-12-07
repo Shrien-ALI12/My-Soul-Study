@@ -7,6 +7,7 @@
     "android:sync": "node scripts/android.mjs sync",
     "android:apk": "node scripts/android.mjs apk",
     "test:android": "node scripts/verify-android.mjs",
+    "test:study": "node scripts/verify-complete-study.mjs && node scripts/verify-doctor-catalog.mjs && node scripts/verify-wagdy-study.mjs",
     "test:push": "node scripts/verify-push.mjs",
     "dev": "vite",
     "build": "vite build",
