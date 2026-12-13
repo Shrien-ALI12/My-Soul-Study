@@ -3,18 +3,27 @@ import { INITIAL_COURSES } from '../src/data/coursesData.js';
 import { SOAP_QUESTIONS, SOAP_FLASHCARDS } from '../src/data/soapQuestionBank.js';
 import { mergeDoctorCatalog, getFileStudy, reconcileScheduleDoctors } from '../src/services/catalogService.js';
 import { getFileResource, buildStudyContext } from '../src/services/fileResources.js';
+import { SMITH_FILE_ID } from '../src/data/smithStudyData.js';
 
 const doctors = INITIAL_COURSES;
 const files = doctors.flatMap(doctor => doctor.lectures);
 assert.equal(doctors.length, 9);
-assert.equal(files.length, 14);
+assert.equal(files.length, 15);
 assert.equal(doctors.filter(doctor => doctor.lectures.length === 0).length, 2);
-assert.equal(new Set(files.map(file => file.driveFileId)).size, 14);
+assert.equal(new Set(files.filter(file => file.driveFileId).map(file => file.driveFileId)).size, 14);
 
 for (const doctor of doctors) {
   for (const file of doctor.lectures) {
     assert.equal(file.doctorId, doctor.id);
     const pack = getFileStudy(doctor, file);
+    if (file.id === SMITH_FILE_ID) {
+      assert.ok(pack.summary && pack.sourceArtworkBank);
+      assert.equal(pack.essayQuestions.length, 2189);
+      assert.equal(pack.chapters.length, 30);
+      assert.ok(pack.essayQuestions.every(q => q.studyFileId === file.id && q.sourceArtwork && q.manualReviewOnly));
+      assert.equal(getFileResource(file).previewUrl, '/study/smith/smith-questions-and-solutions.pdf');
+      continue;
+    }
     assert.ok(pack.summary && pack.questions.length && pack.flashcards.length, file.title);
     for (const question of pack.questions) {
       assert.equal(question.studyFileId, file.driveFileId);

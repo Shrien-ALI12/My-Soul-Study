@@ -7,7 +7,7 @@ function stripHeavyImages(submissions) {
     Object.entries(submissions).map(([key, item]) => [
       key,
       item && typeof item === 'object'
-        ? { text: item.text || '', imageBase64: null, imageMime: item.imageMime || 'image/jpeg', imageName: '' }
+        ? { text: item.text || '', imageBase64: null, imageMime: item.imageMime || 'image/jpeg', imageName: '', ...(item.reviewed !== undefined ? { reviewed: Boolean(item.reviewed) } : {}) }
         : item
     ])
   );
