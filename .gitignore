@@ -13,6 +13,7 @@ dist
 dist-ssr
 *.local
 tmp/
+__pycache__/
 artifacts/
 *.jks
 *.keystore
