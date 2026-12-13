@@ -11,6 +11,7 @@ import { getFileResource } from '../services/fileResources.js';
 import { getFileStudy } from '../services/catalogService.js';
 import { StudyRoadmap, StudySections } from './StudyRoadmap.jsx';
 import FileStudyPlan from './FileStudyPlan.jsx';
+import SourceQuestionIndex from './SourceQuestionIndex.jsx';
 import { loadActiveExamSession } from '../services/examProgressService.js';
 
 export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbot, isSplitView, onToggleSplitView, onLectureChange, autoOpenExam = false, onExamClose }) {
@@ -29,6 +30,7 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
   const [isExamOpen, setIsExamOpen] = useState(Boolean(autoOpenExam || savedExamForDoctor));
   const [examQuestionType, setExamQuestionType] = useState(savedExamForDoctor?.questionType || 'mcq');
   const [isEssayExamOpen, setIsEssayExamOpen] = useState(false);
+  const [examChapter, setExamChapter] = useState('all');
 
   useEffect(() => {
     if (autoOpenExam) {
@@ -198,7 +200,7 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
           {selectedFile && activeTab === 'study' && <div key={selectedFile.id} className="space-y-5">
             {study?.studyPlan && <FileStudyPlan study={study} onOpenPdf={() => setActiveTab('file')} onStartExam={type => { setExamQuestionType(type); setIsExamOpen(true); }} />}
             {study?.sections?.length ? <StudySections study={study} /> : <div className="glass-card rounded-2xl p-4 sm:p-6 border border-pink-200"><h4 className="font-bold text-pink-700 flex items-center gap-2 mb-3"><BookOpen className="h-4 w-4" />ملخص الملف</h4>{study?.summary ? <FormattedMessage text={study.summary} /> : <p className="text-sm text-slate-500">لم يُضف ملخص لهذا الملف بعد.</p>}{study?.sourceNote && <p className="text-xs text-slate-400 mt-4 border-t border-pink-100 pt-3">{study.sourceNote}</p>}</div>}
-            <FlashcardsView key={selectedFile.id} flashcards={cards} summaries={study.summaries} onEarnPoints={onEarnPoints} />
+            {study.sourceArtworkBank ? <SourceQuestionIndex study={study} onStart={chapter => { setExamChapter(chapter); setExamQuestionType('essay'); setIsExamOpen(true); }} /> : <FlashcardsView key={selectedFile.id} flashcards={cards} summaries={study.summaries} onEarnPoints={onEarnPoints} />}
           </div>}
           {selectedFile && activeTab === 'exam' && (
             <div className="glass-card rounded-3xl p-5 sm:p-8 border border-pink-200 shadow-md space-y-6">
@@ -217,7 +219,7 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
               {isHanyDoctor || hasEssayExam ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 max-w-4xl mx-auto text-right">
                   {/* Option 1: 100 MCQs */}
-                  <div className="p-5 rounded-3xl bg-white border-2 border-pink-100 hover:border-pink-300 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-4">
+                  {questions.length > 0 && <div className="p-5 rounded-3xl bg-white border-2 border-pink-100 hover:border-pink-300 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-4">
                     <div className="space-y-2">
                       <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-600 text-white flex items-center justify-center shadow-xs">
                         <Award className="w-6 h-6" />
@@ -243,13 +245,13 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
                       <Award className="w-4 h-4" />
                       <span>دخول قاعة MCQ ({questions.length} سؤال) 🚀</span>
                     </button>
-                  </div>
+                  </div>}
 
                   {/* Option 2: 30 Essay & Mechanisms with AI Camera Grading */}
                   <div className="p-5 rounded-3xl bg-gradient-to-br from-purple-50/70 via-pink-50/50 to-white border-2 border-purple-200 hover:border-purple-400 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-4 relative overflow-hidden">
                     <div className="absolute top-3 left-3">
                       <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 text-white text-[10px] font-black shadow-xs">
-                        حصري • تصحيح ذكي 📸
+                        {study.sourceArtworkBank ? 'حلول المصدر الأصلي' : 'حصري • تصحيح ذكي 📸'}
                       </span>
                     </div>
                     <div className="space-y-2">
@@ -263,19 +265,20 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
                         امتحان المقالي والورقة والقلم ✍️🔬
                       </h4>
                       <p className="text-xs text-slate-500 leading-relaxed">
-                        اكتبي حلك أو صوّريه • قارنيه بنموذج إجابة تدريبي عربي وإنجليزي وميزان 5 درجات، أو استخدمي التصحيح الذكي عند تهيئة الخدمة.
+                        {study.sourceArtworkBank ? 'حلي السؤال أو صوّري إجابتك، ثم قارني بالحل الأصلي ورسوماته. اختاري فصلًا أو كل الفصول؛ التقدم محفوظ.' : 'اكتبي حلك أو صوّريه • قارنيه بنموذج إجابة تدريبي عربي وإنجليزي وميزان 5 درجات، أو استخدمي التصحيح الذكي عند تهيئة الخدمة.'}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => {
+                        setExamChapter('all');
                         setExamQuestionType('essay');
                         setIsExamOpen(true);
                       }}
                       className="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-600 via-rose-600 to-pink-600 hover:opacity-95 text-white font-bold text-xs sm:text-sm shadow-md shadow-purple-200 transition-all flex items-center justify-center gap-2"
                     >
                       <Camera className="w-4 h-4" />
-                      <span>دخول قاعة المقالي والتصحيح بالكاميرا 📸✨</span>
+                      <span>{study.sourceArtworkBank ? 'دخول قاعة المقالي والمراجعة' : 'دخول قاعة المقالي والتصحيح بالكاميرا 📸✨'}</span>
                     </button>
                   </div>
                 </div>
@@ -308,6 +311,7 @@ export default function CourseDetail({ course, onBack, onEarnPoints, onAskChatbo
         doctor={course}
         initialQuestionType={examQuestionType}
         initialLectureId={selectedFile?.id || 'all'}
+        initialChapter={examChapter}
         onEarnPoints={onEarnPoints}
         onAskChatbot={onAskChatbot}
       />}

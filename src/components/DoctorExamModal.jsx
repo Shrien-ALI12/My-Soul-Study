@@ -20,6 +20,7 @@ export default function DoctorExamModal({
   doctor, 
   initialQuestionType = 'mcq',
   initialLectureId = 'all',
+  initialChapter = 'all',
   onEarnPoints, 
   onAskChatbot 
 }) {
@@ -95,6 +96,7 @@ export default function DoctorExamModal({
   const reportSentRef = useRef(false);
   const [examState, setExamState] = useState(() => (restoredSession ? 'running' : 'config')); // 'config' | 'running' | 'result'
   const [selectedLectureScope, setSelectedLectureScope] = useState(() => restoredSession?.selectedLectureScope || initialLectureId || 'all'); // 'all' or lecture.id
+  const [selectedChapterScope, setSelectedChapterScope] = useState(() => restoredSession?.selectedChapterScope || initialChapter || 'all');
   const [examMode, setExamMode] = useState(() => restoredSession?.examMode || 'practice'); // 'practice' (instant feedback) | 'real' (grade at end)
   const [questionCountChoice, setQuestionCountChoice] = useState(() => restoredSession?.questionCountChoice || 'all'); // 5, 10, 20, 30, 50, 'all'
   const [enableTimer, setEnableTimer] = useState(() => Boolean(restoredSession?.enableTimer));
@@ -104,17 +106,20 @@ export default function DoctorExamModal({
     if (isOpen && examState === 'config') {
       if (initialQuestionType) setQuestionType(initialQuestionType);
       if (initialLectureId) setSelectedLectureScope(initialLectureId);
+      setSelectedChapterScope(initialChapter || 'all');
     }
-  }, [isOpen, initialQuestionType, initialLectureId, examState]);
+  }, [isOpen, initialQuestionType, initialLectureId, initialChapter, examState]);
 
   // Filter available questions based on selected question type & lecture scope
   const availableQuestions = useMemo(() => {
     const pool = questionType === 'essay' ? allDoctorEssayQuestions : allDoctorQuestions;
-    if (selectedLectureScope === 'all') {
-      return pool;
-    }
-    return pool.filter(q => q.lectureId === selectedLectureScope);
-  }, [allDoctorQuestions, allDoctorEssayQuestions, questionType, selectedLectureScope]);
+    return pool.filter(q => (selectedLectureScope === 'all' || q.lectureId === selectedLectureScope) &&
+      (selectedChapterScope === 'all' || String(q.chapter) === selectedChapterScope));
+  }, [allDoctorQuestions, allDoctorEssayQuestions, questionType, selectedLectureScope, selectedChapterScope]);
+  const availableChapters = useMemo(() => [...new Map((questionType === 'essay' ? allDoctorEssayQuestions : allDoctorQuestions)
+    .filter(q => q.chapter && (selectedLectureScope === 'all' || q.lectureId === selectedLectureScope))
+    .map(q => [q.chapter, { number: q.chapter, title: q.topic }])).values()].sort((a, b) => a.number - b.number),
+  [allDoctorEssayQuestions, allDoctorQuestions, questionType, selectedLectureScope]);
 
   // Runtime State
   const [activeQuestions, setActiveQuestions] = useState(() => restoredSession?.questions || []);
@@ -137,6 +142,7 @@ export default function DoctorExamModal({
         lectureId: initialLectureId || selectedLectureScope || 'all',
         questionType,
         selectedLectureScope,
+        selectedChapterScope,
         examMode,
         questionCountChoice,
         enableTimer,
@@ -158,7 +164,7 @@ export default function DoctorExamModal({
       window.removeEventListener('pagehide', persist);
       document.removeEventListener('visibilitychange', onHide);
     };
-  }, [examState, doctor.id, initialLectureId, questionType, selectedLectureScope, examMode, questionCountChoice, enableTimer, activeQuestions, currentIndex, answers, flagged, instantChecked]);
+  }, [examState, doctor.id, initialLectureId, questionType, selectedLectureScope, selectedChapterScope, examMode, questionCountChoice, enableTimer, activeQuestions, currentIndex, answers, flagged, instantChecked]);
 
   // Periodically save timer ticks while running with timer enabled
   useEffect(() => {
@@ -393,6 +399,7 @@ export default function DoctorExamModal({
                     type="button"
                     onClick={() => {
                       setQuestionType('mcq');
+                      setSelectedChapterScope('all');
                       setQuestionCountChoice('all');
                     }}
                     className={`p-4 rounded-2xl border text-right transition-all flex flex-col justify-between space-y-2 ${
@@ -419,6 +426,7 @@ export default function DoctorExamModal({
                     type="button"
                     onClick={() => {
                       setQuestionType('essay');
+                      setSelectedChapterScope('all');
                       setQuestionCountChoice('all');
                     }}
                     disabled={allDoctorEssayQuestions.length === 0}
@@ -440,7 +448,7 @@ export default function DoctorExamModal({
                     </div>
                     <p className="text-xs text-slate-500 font-normal leading-relaxed">
                       {allDoctorEssayQuestions.length > 0
-                        ? 'تصوير الحل بالورقة والقلم بالكاميرا مع تصحيح ذكي وميزان الـ 5 درجات ورسائل طارق 💖'
+                        ? 'حلي بالكتابة أو الكاميرا، ثم اكشفي نموذج الإجابة الخاص بكل ملف للمراجعة.'
                         : 'لا توجد أسئلة مقالية مضافة لهذا الدكتور حالياً'}
                     </p>
                   </button>
@@ -457,7 +465,7 @@ export default function DoctorExamModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    onClick={() => setSelectedLectureScope('all')}
+                    onClick={() => { setSelectedLectureScope('all'); setSelectedChapterScope('all'); }}
                     className={`p-3 rounded-xl border text-right transition-all flex items-center justify-between ${
                       selectedLectureScope === 'all'
                         ? 'border-pink-500 bg-pink-50/80 ring-2 ring-pink-300 font-bold text-pink-900'
@@ -484,7 +492,7 @@ export default function DoctorExamModal({
                       <button
                         key={lec.id}
                         type="button"
-                        onClick={() => setSelectedLectureScope(lec.id)}
+                        onClick={() => { setSelectedLectureScope(lec.id); setSelectedChapterScope('all'); }}
                         className={`p-3 rounded-xl border text-right transition-all flex items-center justify-between ${
                           selectedLectureScope === lec.id
                             ? 'border-pink-500 bg-pink-50/80 ring-2 ring-pink-300 font-bold text-pink-900'
@@ -505,6 +513,13 @@ export default function DoctorExamModal({
               </div>
 
               {/* Step 3: Question Count */}
+              {availableChapters.length > 0 && <div className="rounded-2xl border border-purple-200 bg-white p-4 space-y-2">
+                <label htmlFor="exam-chapter" className="block text-sm font-bold text-purple-700">فصل الكتاب</label>
+                <select id="exam-chapter" value={selectedChapterScope} onChange={event => setSelectedChapterScope(event.target.value)} className="w-full min-w-0 rounded-xl border border-purple-200 p-3 text-sm" dir="ltr">
+                  <option value="all">كل الفصول</option>
+                  {availableChapters.map(chapter => <option key={chapter.number} value={String(chapter.number)}>{chapter.title}</option>)}
+                </select>
+              </div>}
               <div className="bg-white rounded-2xl p-4 sm:p-5 border border-pink-100 shadow-sm space-y-3">
                 <label className="block text-xs sm:text-sm font-bold text-slate-700 flex items-center gap-2">
                   <Layers className="w-4 h-4 text-pink-500" />

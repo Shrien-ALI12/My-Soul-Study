@@ -10,6 +10,7 @@ import { gradeEssayAnswer } from '../services/essayGradingService.js';
 import { sendAutomaticExamReport } from '../services/emailService.js';
 import { notifyExamCompleted, trackActivity } from '../services/auditService.js';
 import ChemicalDiagram from './ChemicalDiagram.jsx';
+import SourceQuestionArtwork from './SourceQuestionArtwork.jsx';
 import { updateActiveExamEssayProgress } from '../services/examProgressService.js';
 
 export default function DoctorEssayExamModal({ 
@@ -41,6 +42,7 @@ export default function DoctorEssayExamModal({
   }, [questions.length, currentIndex]);
 
   const currentQ = questions[currentIndex] || questions[0];
+  const sourceOnly = questions.every(question => question.manualReviewOnly);
   const questionKey = currentQ?.uniqueKey || currentQ?.question_number || (currentIndex + 1);
 
   // User input states per question: { [key]: { text: string, imageBase64: string, imageMime: string, imageName: string } }
@@ -80,7 +82,7 @@ export default function DoctorEssayExamModal({
   const fileInputRef = useRef(null);
   const lastReportRef = useRef(null);
 
-  const currentSubmission = userSubmissions[questionKey] || { text: '', imageBase64: null, imageMime: 'image/jpeg', imageName: '' };
+  const currentSubmission = { text: '', imageBase64: null, imageMime: 'image/jpeg', imageName: '', ...userSubmissions[questionKey] };
   const currentEval = evaluations[questionKey] || null;
 
   // Change question handler (resets model answer visibility so next question stays hidden)
@@ -141,6 +143,7 @@ export default function DoctorEssayExamModal({
 
   // Perform AI Grading
   const handleGrade = async () => {
+    if (currentQ.manualReviewOnly) return;
     if (!currentSubmission.text?.trim() && !currentSubmission.imageBase64) {
       alert('يا دكتورة شيرين، اكتبي إجابتك أو صوّري الورقة الأول عشان نقدر نصححها! 🌸');
       return;
@@ -210,14 +213,14 @@ export default function DoctorEssayExamModal({
                 </span>
               </div>
               <p className="text-[10px] sm:text-xs text-pink-100 flex flex-wrap items-center gap-1">
-                <span>تصحيح ذكي بالورقة والقلم ونموذج إجابة تدريبي</span>
+                <span>{sourceOnly ? 'حل بالورقة والقلم ومراجعة بإجابة المصدر الأصلي' : 'تصحيح ذكي بالورقة والقلم ونموذج إجابة تدريبي'}</span>
                 <span>• حبيبك طارق 💍</span>
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
+            {!sourceOnly && <button
               type="button"
               onClick={() => setShowReport(!showReport)}
               className={`px-2 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
@@ -226,7 +229,7 @@ export default function DoctorEssayExamModal({
             >
               <Award className="w-4 h-4" />
               <span className="hidden sm:inline">تقرير النتيجة</span><span dir="ltr">({gradedQuestionsCount}/{questions.length})</span>
-            </button>
+            </button>}
             <button
               type="button"
               onClick={onClose}
@@ -241,7 +244,11 @@ export default function DoctorEssayExamModal({
         {/* Question Selector Ribbon */}
         <div className="px-3 sm:px-6 py-2.5 bg-slate-50 border-b border-pink-100 overflow-x-auto scrollbar-thin flex items-center gap-1.5 shrink-0">
           <span className="text-xs font-bold text-slate-500 ml-2 shrink-0">الأسئلة:</span>
+          {questions.length > 100 && <select aria-label="انتقلي إلى سؤال" value={currentIndex} onChange={event => goToQuestion(Number(event.target.value))} className="max-w-48 min-w-24 rounded-lg border border-pink-200 p-2 text-xs" dir="ltr">
+            {questions.map((q, index) => <option key={q.uniqueKey || q.id || index} value={index}>{q.sourceQuestionNumber || index + 1}</option>)}
+          </select>}
           {questions.map((q, idx) => {
+            if (questions.length > 100 && Math.abs(idx - currentIndex) > 10) return null;
             const isCurrent = idx === currentIndex;
             const qK = q.uniqueKey || q.question_number || (idx + 1);
             const ev = evaluations[qK];
@@ -266,7 +273,7 @@ export default function DoctorEssayExamModal({
                 }`}
                 title={`سؤال ${idx + 1}: ${q.topic || ''}`}
               >
-                {idx + 1}
+                {q.manualReviewOnly ? q.sourceQuestionNumber : idx + 1}
               </button>
             );
           })}
@@ -370,9 +377,9 @@ export default function DoctorEssayExamModal({
                       </span>
                     )}
                   </div>
-                  <span className="text-xs font-black text-pink-700 bg-pink-100/80 px-2.5 py-1 rounded-xl">
+                  {!currentQ.manualReviewOnly && <span className="text-xs font-black text-pink-700 bg-pink-100/80 px-2.5 py-1 rounded-xl">
                     الدرجة: {currentQ.max_marks || 5} درجات
-                  </span>
+                  </span>}
                 </div>
 
                 <div className="space-y-1">
@@ -385,6 +392,7 @@ export default function DoctorEssayExamModal({
                     </p>
                   )}
                 </div>
+                {currentQ.sourceArtwork && <SourceQuestionArtwork key={currentQ.id} artwork={currentQ.sourceArtwork} />}
               </div>
 
               {/* Input Mode Selector */}
@@ -503,7 +511,7 @@ export default function DoctorEssayExamModal({
 
               {/* Action Buttons */}
               <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-                <button
+                {!currentQ.manualReviewOnly && <button
                   type="button"
                   onClick={handleGrade}
                   disabled={isGrading}
@@ -524,7 +532,7 @@ export default function DoctorEssayExamModal({
                       <span>{currentEval ? 'إعادة التصحيح والتقييم 🤖' : 'تصحيح الإجابة بالذكاء الاصطناعي 🤖✨'}</span>
                     </>
                   )}
-                </button>
+                </button>}
 
                 <button
                   type="button"
@@ -539,6 +547,10 @@ export default function DoctorEssayExamModal({
                   <span>{showModelAnswer ? 'إخفاء نموذج الإجابة ✕' : isHany ? 'عرض نموذج الإجابة والميكانيزم 🧪' : 'عرض نموذج الإجابة 🧪'}</span>
                 </button>
               </div>
+              {currentQ.manualReviewOnly && <div className="rounded-xl border border-purple-200 bg-purple-50 p-3 text-xs text-slate-700 space-y-2">
+                <p>قارني إجابتك بحل الدليل، بما فيه الشحنات والروابط والاتجاهات الفراغية. المراجعة ذاتية لهذه الأسئلة.</p>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(currentSubmission.reviewed)} onChange={event => setUserSubmissions(previous => ({ ...previous, [questionKey]: { ...previous[questionKey], reviewed: event.target.checked } }))} />راجعت إجابتي مع حل المصدر</label>
+              </div>}
 
               {gradeError && (
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
@@ -661,7 +673,7 @@ export default function DoctorEssayExamModal({
                       في انتظار إجابتك الجميلة يا دكتورة شيرين 💖
                     </h4>
                     <p className="text-xs text-slate-500 leading-relaxed">
-                      صوّري حلك بالورقة والقلم أو اكتبي إجابتك، واضغطي <strong>«تصحيح الإجابة بالذكاء الاصطناعي»</strong> عشان تظهر النتيجة وميزان الـ 5 درجات ورسالة طارق هنا فوراً!
+                      {currentQ.manualReviewOnly ? 'حلي بالورقة والقلم أو اكتبي إجابتك، ثم اكشفي حل الدليل وقارني كل جزء ورسمة. تقدري تعلّمي على السؤال بعد المراجعة.' : <>صوّري حلك بالورقة والقلم أو اكتبي إجابتك، واضغطي <strong>«تصحيح الإجابة بالذكاء الاصطناعي»</strong> عشان تظهر النتيجة وميزان الـ 5 درجات ورسالة طارق هنا فوراً!</>}
                     </p>
                   </div>
                   <div className="pt-2">
@@ -683,7 +695,7 @@ export default function DoctorEssayExamModal({
                   <div className="flex items-center justify-between border-b border-purple-100 pb-2">
                     <div className="flex items-center gap-2 text-xs font-bold text-purple-700">
                       <BookOpen className="w-4 h-4" />
-                      <span>نموذج الإجابة التدريبي — {doctor?.nameAr || 'المحاضرة'}:</span>
+                      <span>{currentQ.sourceArtwork ? 'الحل الأصلي من دليل الحلول' : `نموذج الإجابة التدريبي — ${doctor?.nameAr || 'المحاضرة'}:`}</span>
                     </div>
                     <button
                       type="button"
@@ -695,21 +707,22 @@ export default function DoctorEssayExamModal({
                   </div>
 
                   {currentQ.ideal_answer?.source_file && <div className="text-xs text-slate-500 space-y-1"><p>المصدر:</p><p dir="ltr" className="break-words text-left">{currentQ.ideal_answer.source_file}</p>{currentQ.ideal_answer.source_locator ? <p dir="ltr" className="text-left break-words">{currentQ.ideal_answer.source_locator}</p> : <p>{currentQ.ideal_answer.source_label || 'صفحات PDF'}: <bdi dir="ltr">{currentQ.ideal_answer.source_pages || currentQ.ideal_answer.source_page}</bdi></p>}</div>}
+                  {currentQ.sourceArtwork && <SourceQuestionArtwork key={`${currentQ.id}-answer`} artwork={currentQ.sourceArtwork} answer />}
                   {/* Key Rubric Points */}
-                  <div className="space-y-1.5">
+                  {currentQ.ideal_answer?.key_points?.length > 0 && <div className="space-y-1.5">
                     <span className="text-[11px] font-bold text-slate-600">نقاط مراجعة الإجابة النموذجية:</span>
                     <ol className="text-xs space-y-1 text-slate-700 pr-4 list-decimal">
                       {currentQ.ideal_answer?.key_points?.map((pt, idx) => (
                         <li key={idx} className="leading-relaxed">{pt}</li>
                       ))}
                     </ol>
-                  </div>
+                  </div>}
 
                   {/* Official Explanation */}
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1.5 leading-relaxed">
+                  {currentQ.ideal_answer?.explanation && <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1.5 leading-relaxed">
                     <span className="font-bold text-slate-800 block">الشرح والتفاصيل:</span>
                     {currentQ.ideal_answer?.explanation?.split(/\n\s*\n/).map((paragraph, index) => <p key={index} dir={paragraph.startsWith('English:') ? 'ltr' : 'auto'} className={`whitespace-pre-line text-xs ${paragraph.startsWith('English:') ? 'text-left' : ''}`}>{paragraph}</p>)}
-                  </div>
+                  </div>}
 
                   {/* Render Visual Mechanism/Diagram if available */}
                   {currentQ.ideal_answer?.diagram_type && (
@@ -721,7 +734,7 @@ export default function DoctorEssayExamModal({
               )}
 
               {/* Bot consultation shortcut */}
-              {onAskChatbot && (
+              {onAskChatbot && !currentQ.sourceArtwork && (
                 <div className="p-3 rounded-xl bg-pink-50 border border-pink-200 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2 text-pink-800">
                     <Bot className="w-4 h-4 text-pink-600" />
@@ -774,6 +787,7 @@ export default function DoctorEssayExamModal({
               if (currentIndex < questions.length - 1) {
                 goToQuestion(currentIndex + 1);
               } else {
+                if (sourceOnly) { onClose(); return; }
                 setShowReport(true);
                 // Dispatch auto report email
                 try {
@@ -806,7 +820,7 @@ export default function DoctorEssayExamModal({
             }}
             className="px-5 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm shadow-pink-200 transition-all"
           >
-            <span>{currentIndex === questions.length - 1 ? 'عرض التقرير النهائي 📊' : 'السؤال التالي'}</span>
+            <span>{currentIndex === questions.length - 1 ? (sourceOnly ? 'إنهاء المراجعة' : 'عرض التقرير النهائي 📊') : 'السؤال التالي'}</span>
             <ArrowLeft className="w-4 h-4" />
           </button>
         </footer>

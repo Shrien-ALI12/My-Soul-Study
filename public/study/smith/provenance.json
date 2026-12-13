@@ -1,0 +1,228 @@
+{
+  "sources": {
+    "textbook": {
+      "filename": "Organic Chemistry - Janice G. Smith, 3rd Ed, 2011.pdf",
+      "sha256": "4103ad25ecad72bb4aa5b94c267dd11cd4dab8c3a974d21a07c370d702a29d02",
+      "pages": 1285
+    },
+    "solutions": {
+      "filename": "Organic Chemistry - Janice G. Smith, 3rd Ed, 2011 (Study Guide_Solutions Manual).pdf",
+      "sha256": "859eadb4ccdc6209937e546e51a018016b3f43ef972cd1e1be5a717c5c118a28",
+      "pages": 827
+    }
+  },
+  "count": 2189,
+  "pairing": "Exact chapter.exercise number; source artwork preserved",
+  "chapters": [
+    {
+      "number": 1,
+      "title": "Structure and Bonding",
+      "textbookStart": 42,
+      "solutionsStart": 6,
+      "count": 91
+    },
+    {
+      "number": 2,
+      "title": "Acids and Bases",
+      "textbookStart": 90,
+      "solutionsStart": 38,
+      "count": 74
+    },
+    {
+      "number": 3,
+      "title": "Introduction to Organic Molecules and Functional Groups",
+      "textbookStart": 117,
+      "solutionsStart": 62,
+      "count": 51
+    },
+    {
+      "number": 4,
+      "title": "Alkanes",
+      "textbookStart": 149,
+      "solutionsStart": 80,
+      "count": 78
+    },
+    {
+      "number": 5,
+      "title": "Stereochemistry",
+      "textbookStart": 195,
+      "solutionsStart": 116,
+      "count": 71
+    },
+    {
+      "number": 6,
+      "title": "Understanding Organic Reactions",
+      "textbookStart": 232,
+      "solutionsStart": 144,
+      "count": 59
+    },
+    {
+      "number": 7,
+      "title": "Alkyl Halides and Nucleophilic Substitution",
+      "textbookStart": 264,
+      "solutionsStart": 164,
+      "count": 88
+    },
+    {
+      "number": 8,
+      "title": "Alkyl Halides and Elimination Reactions",
+      "textbookStart": 314,
+      "solutionsStart": 198,
+      "count": 68
+    },
+    {
+      "number": 9,
+      "title": "Alcohols, Ethers, and Epoxides",
+      "textbookStart": 348,
+      "solutionsStart": 228,
+      "count": 84
+    },
+    {
+      "number": 10,
+      "title": "Alkenes",
+      "textbookStart": 394,
+      "solutionsStart": 262,
+      "count": 79
+    },
+    {
+      "number": 11,
+      "title": "Alkynes",
+      "textbookStart": 435,
+      "solutionsStart": 292,
+      "count": 69
+    },
+    {
+      "number": 12,
+      "title": "Oxidation and Reduction",
+      "textbookStart": 462,
+      "solutionsStart": 314,
+      "count": 77
+    },
+    {
+      "number": 13,
+      "title": "Mass Spectrometry and Infrared Spectroscopy",
+      "textbookStart": 499,
+      "solutionsStart": 342,
+      "count": 54
+    },
+    {
+      "number": 14,
+      "title": "Nuclear Magnetic Resonance Spectroscopy",
+      "textbookStart": 530,
+      "solutionsStart": 356,
+      "count": 74
+    },
+    {
+      "number": 15,
+      "title": "Radical Reactions",
+      "textbookStart": 574,
+      "solutionsStart": 378,
+      "count": 81
+    },
+    {
+      "number": 16,
+      "title": "Conjugation, Resonance, and Dienes",
+      "textbookStart": 607,
+      "solutionsStart": 402,
+      "count": 72
+    },
+    {
+      "number": 17,
+      "title": "Benzene and Aromatic Compounds",
+      "textbookStart": 643,
+      "solutionsStart": 426,
+      "count": 66
+    },
+    {
+      "number": 18,
+      "title": "Electrophilic Aromatic Substitution",
+      "textbookStart": 677,
+      "solutionsStart": 448,
+      "count": 79
+    },
+    {
+      "number": 19,
+      "title": "Carboxylic Acids and the Acidity of the O\u2013H Bond",
+      "textbookStart": 724,
+      "solutionsStart": 484,
+      "count": 73
+    },
+    {
+      "number": 20,
+      "title": "Introduction to Carbonyl Chemistry; Organometallic Reagents; Oxidation and Reduction",
+      "textbookStart": 757,
+      "solutionsStart": 506,
+      "count": 83
+    },
+    {
+      "number": 21,
+      "title": "Aldehydes and Ketones\u2014Nucleophilic Addition",
+      "textbookStart": 810,
+      "solutionsStart": 540,
+      "count": 93
+    },
+    {
+      "number": 22,
+      "title": "Carboxylic Acids and Their Derivatives\u2014 Nucleophilic Acyl Substitution",
+      "textbookStart": 861,
+      "solutionsStart": 572,
+      "count": 91
+    },
+    {
+      "number": 23,
+      "title": "Substitution Reactions of Carbonyl Compounds at the ` Carbon",
+      "textbookStart": 916,
+      "solutionsStart": 608,
+      "count": 74
+    },
+    {
+      "number": 24,
+      "title": "Carbonyl Condensation Reactions",
+      "textbookStart": 952,
+      "solutionsStart": 636,
+      "count": 71
+    },
+    {
+      "number": 25,
+      "title": "Amines",
+      "textbookStart": 985,
+      "solutionsStart": 664,
+      "count": 90
+    },
+    {
+      "number": 26,
+      "title": "Carbon\u2013Carbon Bond-Forming Reactions in Organic Synthesis",
+      "textbookStart": 1038,
+      "solutionsStart": 698,
+      "count": 50
+    },
+    {
+      "number": 27,
+      "title": "Carbohydrates",
+      "textbookStart": 1063,
+      "solutionsStart": 720,
+      "count": 78
+    },
+    {
+      "number": 28,
+      "title": "Amino Acids and Proteins",
+      "textbookStart": 1110,
+      "solutionsStart": 756,
+      "count": 74
+    },
+    {
+      "number": 29,
+      "title": "Lipids",
+      "textbookStart": 1155,
+      "solutionsStart": 790,
+      "count": 39
+    },
+    {
+      "number": 30,
+      "title": "Synthetic Polymers",
+      "textbookStart": 1184,
+      "solutionsStart": 806,
+      "count": 58
+    }
+  ]
+}

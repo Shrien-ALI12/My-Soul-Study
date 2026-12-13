@@ -1,4 +1,5 @@
 import { FILE_STUDY_DATA } from './fileStudyData.js';
+import { SMITH_LECTURE } from './smithStudyData.js';
 
 export const DRIVE_ROOT_URL = 'https://drive.google.com/drive/folders/15b0VKYlSgRRBl6UUZw0RDMezVEVBUkPm';
 export const CATALOG_REVISION = 'drive-doctors-2026-11-29-v2';
@@ -350,7 +351,8 @@ const DRIVE_DOCTORS = [
 ];
 
 export const INITIAL_COURSES = DRIVE_DOCTORS.map(doctor => {
-  const lectures = doctor.lectures.map(file => ({ ...file, study: FILE_STUDY_DATA[file.driveFileId] }));
+  const sourceFiles = doctor.id === 'doc-hussein' ? [...doctor.lectures, SMITH_LECTURE] : doctor.lectures;
+  const lectures = sourceFiles.map(file => ({ ...file, study: file.study || FILE_STUDY_DATA[file.driveFileId] }));
   return { ...doctor, lectures,
     questions: lectures.flatMap(file => file.study?.questions || []),
     flashcards: lectures.flatMap(file => file.study?.flashcards || []) };
